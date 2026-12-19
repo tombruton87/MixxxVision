@@ -26,8 +26,8 @@
 - **26 Pro GPU Metal Transitions + Random Mode:** Cut, Dissolve, Additive, Fade to Black/White, Difference, Multiply, Maximum/Minimum, Luma Wipe, Horizontal/Vertical/Diagonal Wipes, Iris Circle, Barn Doors, Push Slide, Tile Grid, Venetian Blinds, 3D Cube, 3D Flip, Zoom Punch, Swirl Vortex, RGB Split, Pixelate, Strobe Cut, and Blur Dissolve — all with a live Parameter slider.
 - **11 Real-Time GPU Video Effects:** Filter Color, RGB Split, Beat Zoom, Kaleidoscope, Mirror (H / 4-Quad), Strobe, Pixel 8-Bit, VHS Glitch, Neon Edges, Invert/Solarize, and Vignette Blur — with Wet/Amount, Param, and optional Mixxx QuickEffect Filter modulation.
 - **Always-On-Top Floating Mini-Overlay (`⇧⌘P`):** Floats cleanly right on top of **native macOS Fullscreen Mixxx** with fullscreen-safe in-panel drawers (Transitions, FX, Overlays, MIDI Learn) and resizable Deck 1 / Master / Deck 2 previews, while your audience sees the **borderless fullscreen Program Output (`⌘F`)** on an external display or projector.
-- **Graphics Overlays (`⌘5`):** Transparent PNG Logo Overlay (with Beat Bounce & per-deck/master channel routing), Text & Scrolling Marquee Ticker, Auto **"Now Playing"** lower-third, **Border Fill** (eliminates black bars on 4:3 and vertical videos), and 1-click Overlay Presets.
-- **MIDI Learn & Passthrough:** 1-click MIDI Learn from any plugged-in hardware MIDI controller plus built-in IAC Channel 5 passthrough (CC 20–35).
+- **Graphics Overlays (`⌘5`), Live Camera & Booth Tools:** Transparent PNG Logo Overlay (with Beat Bounce & per-deck/master routing), Text & Scrolling Marquee Ticker, Auto **"Now Playing"** lower-third, **Border Fill** (eliminates black bars on 4:3/vertical videos), **Fallback GPU Visualizers** for audio-only tracks (`Aurora Waves`, `Club Rings`, `Cyber Grid`), **Live Camera / Crowd Cam** (Mac webcam, iPhone Continuity Camera, or USB HDMI capture card in Full Screen or PiP), **Master Blackout (`⌘B`)**, and **Global A/V Latency Offset (`±250 ms`)**.
+- **MIDI Learn & Passthrough:** 1-click MIDI Learn from any plugged-in hardware MIDI controller plus built-in IAC Channel 5 passthrough (CC 20–37).
 
 ---
 

@@ -45,7 +45,7 @@ public enum ShaderSource {
         int   pad2;
     };
 
-    // Exact 64-byte layout (16 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
+    // Exact 112-byte layout (28 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
     struct OverlayUniforms {
         int   borderFillEnabled; // 0 or 1
         int   logoEnabled;       // 0 or 1
@@ -66,6 +66,21 @@ public enum ShaderSource {
         float textPosY;          // 0.0 .. 1.0
         float textScrollSpeed;   // 0.0 = static, >0 = marquee scroll speed
         float textAspect;        // text texture width / height
+
+        int   visualizerMode;    // 0 = Off, 1 = Aurora, 2 = Club Rings, 3 = Cyber Grid
+        int   deck1VisActive;    // 1 when Deck 1 has audio/playing without video
+        int   deck2VisActive;    // 1 when Deck 2 has audio/playing without video
+        float blackoutFactor;    // 0.0 = live, 1.0 = full blackout
+
+        int   cameraEnabled;     // 0 or 1
+        int   cameraFullScreen;  // 1 = full screen, 0 = PiP corner
+        float cameraOpacity;     // 0.0 .. 1.0
+        float cameraScale;       // PiP height fraction
+
+        float cameraPosX;        // PiP center X (0..1)
+        float cameraPosY;        // PiP center Y (0..1)
+        float cameraAspect;      // camera width / height
+        int   pad0;
     };
 
     vertex VertexOut fullscreenVertex(uint vertexID [[vertex_id]]) {
@@ -187,6 +202,108 @@ public enum ShaderSource {
         return clamp(p - 1.0, 0.0, 1.0);
     }
 
+    static float3 sampleFallbackVisualizer(
+        int mode,
+        float2 uv,
+        float viewAspect,
+        float beatDecay,
+        float filterKnob,
+        float timeSeconds,
+        float deckHueOffset
+    ) {
+        float2 p = uv - 0.5;
+        p.x *= viewAspect;
+        float t = timeSeconds * 0.75;
+        float beatBoost = 1.0 + beatDecay * 0.65;
+
+        if (mode == 1) { // Aurora Waves
+            float w1 = sin(p.x * 3.2 + t * 1.4 + sin(p.y * 2.5 - t)) * 0.5 + 0.5;
+            float w2 = cos(p.y * 3.8 - t * 1.1 + cos(p.x * 2.8 + t * 0.8)) * 0.5 + 0.5;
+            float w3 = sin((p.x + p.y) * 4.5 + t * 1.9) * 0.5 + 0.5;
+            float band = pow(w1 * w2, 1.35) + 0.35 * w3;
+            float3 colA = hueToRGB(fract(0.52 + deckHueOffset + filterKnob * 0.25));
+            float3 colB = hueToRGB(fract(0.84 + deckHueOffset + sin(t * 0.3) * 0.1));
+            float3 col = mix(colA, colB, w2) * (0.18 + band * 0.85) * beatBoost;
+            float vig = 1.0 - smoothstep(0.25, 1.15, length(p)) * 0.45;
+            return clamp(col * vig, 0.0, 1.0);
+        }
+
+        if (mode == 2) { // Club Rings Tunnel
+            float r = length(p);
+            float a = atan2(p.y, p.x);
+            float rings = sin(r * 26.0 - timeSeconds * 5.2 - beatDecay * 2.2);
+            float rays = 0.5 + 0.5 * sin(a * 8.0 + timeSeconds * 1.3);
+            float ringGlow = pow(max(0.0, rings), 3.0) * (0.55 + 0.45 * rays);
+            float centerGlow = exp(-r * 3.5) * (0.5 + beatDecay * 0.8);
+            float3 baseHue = hueToRGB(fract(0.56 + deckHueOffset + r * 0.35 + timeSeconds * 0.04));
+            float3 accentHue = hueToRGB(fract(0.08 + deckHueOffset));
+            float3 col = baseHue * ringGlow * beatBoost + accentHue * centerGlow;
+            return clamp(col, 0.0, 1.0);
+        }
+
+        // Mode 3: Cyber Horizon Grid
+        float horizon = 0.46;
+        if (uv.y < horizon) {
+            float skyT = uv.y / horizon;
+            float3 skyTop = float3(0.03, 0.02, 0.09);
+            float3 skyLow = hueToRGB(fract(0.78 + deckHueOffset)) * (0.28 + beatDecay * 0.25);
+            float sunDist = length(float2((uv.x - 0.5) * viewAspect, (uv.y - (horizon - 0.14))));
+            float sun = smoothstep(0.18, 0.14, sunDist) * step(0.18, fract(uv.y * 28.0));
+            float3 sunCol = mix(float3(1.0, 0.42, 0.05), float3(1.0, 0.15, 0.65), uv.y * 2.4);
+            return clamp(mix(skyTop, skyLow, skyT * skyT) + sunCol * sun * beatBoost, 0.0, 1.0);
+        } else {
+            float depth = max(0.02, (uv.y - horizon) / (1.0 - horizon));
+            float gx = (uv.x - 0.5) * viewAspect / depth;
+            float gz = (0.38 / depth) + timeSeconds * 1.8;
+            float lineX = smoothstep(0.92, 0.99, abs(cos(gx * 3.14159)));
+            float lineZ = smoothstep(0.90, 0.99, abs(cos(gz * 3.14159)));
+            float grid = max(lineX, lineZ) * smoothstep(0.0, 0.18, depth);
+            float3 gridCol = hueToRGB(fract(0.53 + deckHueOffset + filterKnob * 0.2));
+            return clamp(float3(0.02, 0.01, 0.05) + gridCol * grid * beatBoost, 0.0, 1.0);
+        }
+    }
+
+    static float3 compositeCamera(
+        float3 baseColor,
+        texture2d<float> camTex,
+        sampler s,
+        float2 uv,
+        float outputAspect,
+        constant OverlayUniforms& ov
+    ) {
+        if (ov.cameraEnabled == 0 || ov.cameraOpacity <= 0.001) {
+            return baseColor;
+        }
+        float op = clamp(ov.cameraOpacity, 0.0, 1.0);
+        if (ov.cameraFullScreen != 0) {
+            float2 fillUV = aspectFillUV(uv, ov.cameraAspect, outputAspect);
+            // Mirror horizontally for natural booth/crowd cam orientation
+            fillUV.x = 1.0 - fillUV.x;
+            float3 camCol = camTex.sample(s, clamp(fillUV, 0.0, 1.0)).rgb;
+            return mix(baseColor, camCol, op);
+        }
+
+        // Rounded Picture-in-Picture corner window
+        float h = max(0.08, ov.cameraScale);
+        float w = h * (ov.cameraAspect / max(0.001, outputAspect));
+        float2 localUV = (uv - float2(ov.cameraPosX, ov.cameraPosY)) / float2(w, h) + 0.5;
+        if (localUV.x < 0.0 || localUV.x > 1.0 || localUV.y < 0.0 || localUV.y > 1.0) {
+            return baseColor;
+        }
+
+        // Soft rounded corners + subtle white rim border
+        float2 q = abs(localUV - 0.5) - float2(0.46, 0.44);
+        float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+        if (sdf > 0.04) {
+            return baseColor;
+        }
+        float border = smoothstep(0.026, 0.038, sdf);
+        float2 sampleUV = float2(1.0 - localUV.x, localUV.y);
+        float3 camCol = camTex.sample(s, clamp(sampleUV, 0.0, 1.0)).rgb;
+        float3 framed = mix(camCol, float3(0.0, 0.9, 1.0), border * 0.65);
+        return mix(baseColor, framed, op);
+    }
+
     static float3 sampleDeckWithFX(
         texture2d<float> tex,
         sampler s,
@@ -201,9 +318,15 @@ public enum ShaderSource {
         float filterKnob,
         float beatDecay,
         float timeSeconds,
-        int borderFillEnabled
+        int borderFillEnabled,
+        int visualizerMode,
+        int visActive,
+        float deckHueOffset
     ) {
         if (hasVideo == 0) {
+            if (visualizerMode != 0 && visActive != 0) {
+                return sampleFallbackVisualizer(visualizerMode, uv, viewAspect, beatDecay, filterKnob, timeSeconds, deckHueOffset);
+            }
             return float3(0.0);
         }
 
@@ -351,7 +474,8 @@ public enum ShaderSource {
         float3 col = sampleDeckWithFX(
             tex, s, uv, u.deck1Aspect, u.outputAspect, u.deck1HasVideo,
             u.fxMode, u.fxAmount, u.fxParam, u.linkFilterToFX,
-            u.deck1Filter, u.deck1BeatDecay, u.timeSeconds, ov.borderFillEnabled
+            u.deck1Filter, u.deck1BeatDecay, u.timeSeconds, ov.borderFillEnabled,
+            ov.visualizerMode, ov.deck1VisActive, 0.0
         );
         if (ov.logoChannel == 1) {
             col = compositeLogo(col, logoTex, s, uv, u.outputAspect, u.deck1BeatDecay, ov);
@@ -363,7 +487,8 @@ public enum ShaderSource {
         float3 col = sampleDeckWithFX(
             tex, s, uv, u.deck2Aspect, u.outputAspect, u.deck2HasVideo,
             u.fxMode, u.fxAmount, u.fxParam, u.linkFilterToFX,
-            u.deck2Filter, u.deck2BeatDecay, u.timeSeconds, ov.borderFillEnabled
+            u.deck2Filter, u.deck2BeatDecay, u.timeSeconds, ov.borderFillEnabled,
+            ov.visualizerMode, ov.deck2VisActive, 0.35
         );
         if (ov.logoChannel == 2) {
             col = compositeLogo(col, logoTex, s, uv, u.outputAspect, u.deck2BeatDecay, ov);
@@ -416,6 +541,7 @@ public enum ShaderSource {
         texture2d<float> deck2Tex [[texture(1)]],
         texture2d<float> logoTex [[texture(2)]],
         texture2d<float> textTex [[texture(3)]],
+        texture2d<float> cameraTex [[texture(4)]],
         constant CompositorUniforms& u [[buffer(0)]],
         constant OverlayUniforms& ov [[buffer(1)]]
     ) {
@@ -727,11 +853,17 @@ public enum ShaderSource {
             }
         }
 
-        // Master Channel Overlays (stay crisp and visible even during black fades/transitions!)
+        // Live Camera / Crowd Cam Overlay (Full Screen or Rounded PiP)
+        outColor = compositeCamera(outColor, cameraTex, linearSampler, in.uv, u.outputAspect, ov);
+
+        // Master Channel Overlays (stay crisp over transitions and camera!)
         if (ov.logoChannel == 0) {
             outColor = compositeLogo(outColor, logoTex, linearSampler, in.uv, u.outputAspect, masterBeat, ov);
         }
         outColor = compositeText(outColor, textTex, linearSampler, in.uv, u.outputAspect, u.timeSeconds, ov);
+
+        // Smooth Master Blackout fade envelope (Cmd+B / MIDI pad)
+        outColor *= (1.0 - clamp(ov.blackoutFactor, 0.0, 1.0));
 
         return float4(outColor, 1.0);
     }

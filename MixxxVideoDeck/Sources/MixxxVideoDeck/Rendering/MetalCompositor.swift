@@ -38,7 +38,7 @@ private struct CompositorUniforms {
     var pad2: Int32 = 0
 }
 
-/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (64 bytes).
+/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (112 bytes).
 private struct OverlayUniforms {
     var borderFillEnabled: Int32 = 1
     var logoEnabled: Int32 = 0
@@ -59,6 +59,21 @@ private struct OverlayUniforms {
     var textPosY: Float = 0.90
     var textScrollSpeed: Float = 0.0
     var textAspect: Float = 4.0
+
+    var visualizerMode: Int32 = 1
+    var deck1VisActive: Int32 = 0
+    var deck2VisActive: Int32 = 0
+    var blackoutFactor: Float = 0.0
+
+    var cameraEnabled: Int32 = 0
+    var cameraFullScreen: Int32 = 0
+    var cameraOpacity: Float = 0.92
+    var cameraScale: Float = 0.28
+
+    var cameraPosX: Float = 0.16
+    var cameraPosY: Float = 0.80
+    var cameraAspect: Float = 16.0 / 9.0
+    var pad0: Int32 = 0
 }
 
 public enum RenderViewMode: Int32, Sendable {
@@ -74,10 +89,31 @@ public final class SharedMetalContext {
     public let pipelineState: MTLRenderPipelineState
     public let blackTexture: MTLTexture
     public let overlayManager: OverlayTextureManager
+    public let liveCamera = LiveCameraManager()
     public private(set) var textureCache: CVMetalTextureCache?
 
     private let startTime = CACurrentMediaTime()
     private let frameCounterLock = OSAllocatedUnfairLock(initialState: UInt64(0))
+    private struct BlackoutState {
+        var currentLevel: Float = 0.0
+        var lastUpdated: CFTimeInterval = 0
+    }
+    private let blackoutLock = OSAllocatedUnfairLock(initialState: BlackoutState())
+
+    /// Smoothly interpolates blackout envelope (0.45s fade in/out) across all render targets.
+    public func steppedBlackoutFactor(targetOn: Bool, now: CFTimeInterval) -> Float {
+        blackoutLock.withLockUnchecked { state in
+            let dt = state.lastUpdated > 0 ? Float(min(0.1, max(0.0, now - state.lastUpdated))) : 0.0
+            state.lastUpdated = now
+            let speed: Float = 1.0 / 0.45 // 0.45 second smooth club fade
+            if targetOn {
+                state.currentLevel = min(1.0, state.currentLevel + dt * speed)
+            } else {
+                state.currentLevel = max(0.0, state.currentLevel - dt * speed)
+            }
+            return state.currentLevel
+        }
+    }
 
     public var totalFramesDrawn: UInt64 {
         frameCounterLock.withLockUnchecked { $0 }
@@ -304,10 +340,26 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             pad2: 0
         )
 
-        // Resolve Logo & Text/Ticker/Now-Playing GPU textures
+        // Resolve Logo, Text/Ticker/Now-Playing, and Live Camera GPU textures
         let ovCfg = snapshot.overlay
         let (logoTex, logoAspect, hasLogoTex) = context.overlayManager.currentLogoTexture()
         let textState = context.overlayManager.resolveTextRenderState(config: ovCfg, now: now)
+
+        var retainedCVCam: CVMetalTexture?
+        var camTex: MTLTexture = context.blackTexture
+        var camAspect: Float = 16.0 / 9.0
+        var hasCamTex: Bool = false
+        if ovCfg.cameraEnabled, let camPB = context.liveCamera.latestPixelBuffer(),
+           let (mtlCam, cvCam) = context.makeMetalTexture(from: camPB) {
+            camTex = mtlCam
+            retainedCVCam = cvCam
+            camAspect = Float(mtlCam.width) / max(1.0, Float(mtlCam.height))
+            hasCamTex = true
+        }
+
+        let blackout = context.steppedBlackoutFactor(targetOn: snapshot.blackoutTarget, now: now)
+        let d1VisActive: Int32 = (has1 == 0 && (snapshot.deck1.isTrackLoaded || snapshot.deck1.isPlaying)) ? 1 : 0
+        let d2VisActive: Int32 = (has2 == 0 && (snapshot.deck2.isTrackLoaded || snapshot.deck2.isPlaying)) ? 1 : 0
 
         var overlayUniforms = OverlayUniforms(
             borderFillEnabled: ovCfg.borderFillEnabled ? 1 : 0,
@@ -325,7 +377,19 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             textPosX: textState.posX,
             textPosY: textState.posY,
             textScrollSpeed: textState.scrollSpeed,
-            textAspect: textState.aspect
+            textAspect: textState.aspect,
+            visualizerMode: Int32(snapshot.fallbackVisualizer.rawValue),
+            deck1VisActive: d1VisActive,
+            deck2VisActive: d2VisActive,
+            blackoutFactor: blackout,
+            cameraEnabled: (ovCfg.cameraEnabled && hasCamTex) ? 1 : 0,
+            cameraFullScreen: ovCfg.cameraFullScreen ? 1 : 0,
+            cameraOpacity: ovCfg.cameraOpacity,
+            cameraScale: ovCfg.cameraScale,
+            cameraPosX: ovCfg.cameraPosX,
+            cameraPosY: ovCfg.cameraPosY,
+            cameraAspect: camAspect,
+            pad0: 0
         )
 
         encoder.setRenderPipelineState(context.pipelineState)
@@ -333,6 +397,7 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         encoder.setFragmentTexture(tex2, index: 1)
         encoder.setFragmentTexture(logoTex, index: 2)
         encoder.setFragmentTexture(textState.texture, index: 3)
+        encoder.setFragmentTexture(camTex, index: 4)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CompositorUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&overlayUniforms, length: MemoryLayout<OverlayUniforms>.stride, index: 1)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
@@ -341,9 +406,11 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         // Keep CVMetalTexture objects alive until GPU finishes sampling
         let keepAlive1 = retainedCVTex1
         let keepAlive2 = retainedCVTex2
+        let keepAliveCam = retainedCVCam
         commandBuffer.addCompletedHandler { _ in
             _ = keepAlive1
             _ = keepAlive2
+            _ = keepAliveCam
         }
 
         commandBuffer.present(drawable)

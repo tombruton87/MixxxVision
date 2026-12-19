@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.2.0}"
+VERSION="${1:-0.3.0}"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/MixxxVision.app"
 DMG_STAGE="/tmp/MixxxVision-DMG-Stage"

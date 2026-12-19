@@ -479,7 +479,8 @@ public final class VideoDeckEngine: @unchecked Sendable {
         }
 
         // --- PATH B: Live Mixxx IAC MIDI Sync Mode (50Hz 14-bit Pitch Bend) ---
-        var targetSeconds = syncState.normalizedPosition * duration
+        let latencyOffsetSec = syncStore.read { $0.avLatencyOffsetMs / 1000.0 }
+        var targetSeconds = syncState.normalizedPosition * duration + latencyOffsetSec
         if syncState.isPlaying {
             let elapsedSinceMIDI = min(0.08, max(0.0, hostTime - syncState.positionUpdatedAt))
             targetSeconds = min(duration - 0.001, max(0.0, targetSeconds + elapsedSinceMIDI * syncState.rateRatio))

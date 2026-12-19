@@ -80,11 +80,31 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         didSet {
             syncStore.update { $0.overlay = overlayConfig }
             metalContext.overlayManager.updateLogo(path: overlayConfig.logoImagePath)
+            if overlayConfig.cameraEnabled != oldValue.cameraEnabled || overlayConfig.cameraDeviceID != oldValue.cameraDeviceID {
+                syncLiveCameraState()
+            }
             saveOverlayConfig()
         }
     }
     @Published public var overlayPresets: [OverlayPreset] = OverlayPreset.defaultPresets()
     @Published public var newOverlayPresetName: String = ""
+    @Published public var isBlackoutActive: Bool = false {
+        didSet { syncStore.update { $0.blackoutTarget = isBlackoutActive } }
+    }
+    @Published public var fallbackVisualizer: FallbackVisualizerMode = .auroraWaves {
+        didSet {
+            syncStore.update { $0.fallbackVisualizer = fallbackVisualizer }
+            UserDefaults.standard.set(fallbackVisualizer.rawValue, forKey: "MixxxVision.FallbackVisualizer")
+        }
+    }
+    @Published public var avLatencyOffsetMs: Double = 0.0 {
+        didSet {
+            syncStore.update { $0.avLatencyOffsetMs = avLatencyOffsetMs }
+            UserDefaults.standard.set(avLatencyOffsetMs, forKey: "MixxxVision.AVLatencyOffsetMs")
+        }
+    }
+    @Published public var cameraDevices: [CameraDeviceInfo] = []
+    @Published public var cameraErrorText: String? = nil
     private var lastAnnouncedNowPlayingKey: String = ""
     @Published public var listenToHardwareMIDI: Bool = true {
         didSet { midiReceiver.listenToHardwareMIDI = listenToHardwareMIDI }
@@ -212,8 +232,26 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             self.overlayRightDeckFraction = CGFloat(ud.double(forKey: "MixxxVision.OverlayRightFrac"))
         }
 
-        // Restore saved overlay config & presets
+        // Restore saved overlay config, presets, visualizer & A/V sync offset
         loadSavedOverlayState()
+        if ud.object(forKey: "MixxxVision.FallbackVisualizer") != nil,
+           let savedVis = FallbackVisualizerMode(rawValue: ud.integer(forKey: "MixxxVision.FallbackVisualizer")) {
+            self.fallbackVisualizer = savedVis
+        }
+        if ud.object(forKey: "MixxxVision.AVLatencyOffsetMs") != nil {
+            self.avLatencyOffsetMs = max(-250, min(250, ud.double(forKey: "MixxxVision.AVLatencyOffsetMs")))
+        }
+        self.cameraDevices = self.metalContext.liveCamera.discoverDevices()
+        self.metalContext.liveCamera.onStatusChanged = { [weak self] devices, _, error in
+            Task { @MainActor in
+                self?.cameraDevices = devices
+                self?.cameraErrorText = error
+            }
+        }
+        // Always start with camera off on launch so LED stays off until user explicitly toggles it on
+        if self.overlayConfig.cameraEnabled {
+            self.overlayConfig.cameraEnabled = false
+        }
 
         let overlay = FloatingOverlayController(controller: self)
         overlay.onVisibilityChanged = { [weak self] visible in
@@ -375,6 +413,23 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             triggerNowPlayingForActiveDeck()
         case .toggleBorderFill:
             overlayConfig.borderFillEnabled.toggle()
+        case .toggleBlackout:
+            isBlackoutActive.toggle()
+        case .toggleLiveCamera:
+            overlayConfig.cameraEnabled.toggle()
+        }
+    }
+
+    public func refreshCameras() {
+        cameraDevices = metalContext.liveCamera.discoverDevices()
+    }
+
+    private func syncLiveCameraState() {
+        if overlayConfig.cameraEnabled {
+            metalContext.liveCamera.start(preferredDeviceID: overlayConfig.cameraDeviceID)
+        } else {
+            metalContext.liveCamera.stop()
+            cameraErrorText = nil
         }
     }
 
@@ -882,6 +937,17 @@ public struct ControlWindowView: View {
             }
             .menuStyle(.borderedButton)
             .tint((controller.isFloatingOverlayVisible || controller.isMainWindowPinned) ? .purple : .secondary)
+
+            // Master Blackout Panic Button (smooth 0.45s fade to/from black)
+            Button {
+                controller.isBlackoutActive.toggle()
+            } label: {
+                Label(controller.isBlackoutActive ? "BLACKOUT" : "Blackout", systemImage: controller.isBlackoutActive ? "moon.fill" : "moon")
+                    .font(.caption.weight(.bold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(controller.isBlackoutActive ? .red : Color.white.opacity(0.14))
+            .help("Smoothly fade entire audience output to/from black (⌘B)")
 
             // Output Window + External Monitor Picker
             Button {

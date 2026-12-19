@@ -103,7 +103,7 @@ public final class FloatingOverlayController: NSWindowController {
         case .none: extraHeight = 0
         case .fx: extraHeight = 148
         case .transitions: extraHeight = 206
-        case .graphics: extraHeight = 238
+        case .graphics: extraHeight = 330
         case .midi: extraHeight = 230
         }
 
@@ -299,6 +299,18 @@ private struct FloatingOverlayView: View {
                 .help("MIDI Learn & Controller Passthrough (works over Fullscreen Mixxx)")
 
                 Spacer(minLength: 2)
+
+                // Master Blackout Panic Toggle (Cmd+B)
+                Button {
+                    controller.isBlackoutActive.toggle()
+                } label: {
+                    Image(systemName: controller.isBlackoutActive ? "moon.fill" : "moon")
+                        .font(.caption2.weight(.bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(controller.isBlackoutActive ? .red : Color.white.opacity(0.14))
+                .controlSize(.mini)
+                .help("Smooth Master Blackout Fade (⌘B)")
 
                 // External Output Fullscreen Toggle
                 Button {

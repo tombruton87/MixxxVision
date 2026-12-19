@@ -203,6 +203,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
     case toggleTextOverlay
     case triggerNowPlaying
     case toggleBorderFill
+    case toggleBlackout
+    case toggleLiveCamera
 
     public var id: String { rawValue }
 
@@ -224,6 +226,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .toggleTextOverlay: return "Toggle Text / Ticker"
         case .triggerNowPlaying: return "Show Now Playing Banner"
         case .toggleBorderFill: return "Toggle Border Fill"
+        case .toggleBlackout: return "Master Blackout (Fade)"
+        case .toggleLiveCamera: return "Toggle Live Camera / Cam"
         }
     }
 
@@ -255,6 +259,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .toggleTextOverlay: return 33
         case .triggerNowPlaying: return 34
         case .toggleBorderFill: return 35
+        case .toggleBlackout: return 36
+        case .toggleLiveCamera: return 37
         }
     }
 }
@@ -323,6 +329,25 @@ public struct SingleDeckSyncState: Sendable {
     public var lastBeatTime: CFTimeInterval = 0
 }
 
+/// Procedural GPU fallback visualizer displayed when an audio-only track (no video file) is playing.
+public enum FallbackVisualizerMode: Int, CaseIterable, Identifiable, Codable, Sendable {
+    case off = 0
+    case auroraWaves = 1
+    case clubRings = 2
+    case cyberGrid = 3
+
+    public var id: Int { rawValue }
+
+    public var label: String {
+        switch self {
+        case .off: return "Off (Black)"
+        case .auroraWaves: return "Aurora Waves"
+        case .clubRings: return "Club Rings"
+        case .cyberGrid: return "Cyber Grid"
+        }
+    }
+}
+
 /// Snapshot of real-time mixer state shared lock-free/low-latency between CoreMIDI, VideoEngine, and Metal.
 public struct MixerSyncSnapshot: Sendable {
     public var deck1 = SingleDeckSyncState()
@@ -337,6 +362,9 @@ public struct MixerSyncSnapshot: Sendable {
     public var linkFilterToFX: Bool = true                   // Mixxx QuickEffect Filter modulates FX amount
     public var respectChannelVolumes: Bool = true
     public var scratchCacheMode: ScratchCacheMode = .proResLRU
+    public var avLatencyOffsetMs: Double = 0.0               // -250 .. +250 ms projector/video sync offset
+    public var blackoutTarget: Bool = false                  // Smooth master blackout toggle
+    public var fallbackVisualizer: FallbackVisualizerMode = .auroraWaves
     public var overlay = OverlayConfig()
     public var lastMIDIEventTime: CFTimeInterval = 0
     public var midiMessageCount: UInt64 = 0

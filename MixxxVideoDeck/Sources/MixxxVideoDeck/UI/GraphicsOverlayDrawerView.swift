@@ -110,9 +110,136 @@ public struct GraphicsOverlayDrawerView: View {
                 textSection
                     .frame(maxWidth: .infinity)
             }
+
+            // Bottom Booth Strip: Live Camera / Crowd Cam | Audio Fallback Visualizer | A/V Sync Offset
+            HStack(spacing: 10) {
+                cameraSection
+                    .frame(maxWidth: .infinity)
+                boothToolsSection
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(8)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    // MARK: Live Camera / Crowd Cam Controls
+
+    private var cameraSection: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Button {
+                    controller.overlayConfig.cameraEnabled.toggle()
+                } label: {
+                    Label(
+                        controller.overlayConfig.cameraEnabled ? "Camera: ON" : "Camera: OFF",
+                        systemImage: "video.fill"
+                    )
+                    .font(.system(size: 10, weight: .bold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(controller.overlayConfig.cameraEnabled ? .red : Color.white.opacity(0.14))
+                .controlSize(.mini)
+
+                Button {
+                    controller.overlayConfig.cameraFullScreen.toggle()
+                } label: {
+                    Text(controller.overlayConfig.cameraFullScreen ? "Full Screen" : "PiP Corner")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.indigo)
+                .controlSize(.mini)
+
+                Button {
+                    controller.refreshCameras()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 9))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("Refresh cameras & iPhone Continuity Camera")
+
+                Spacer()
+            }
+
+            if !controller.cameraDevices.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(controller.cameraDevices) { dev in
+                            let selected = (controller.overlayConfig.cameraDeviceID == dev.id) || (controller.overlayConfig.cameraDeviceID == nil && dev.id == controller.cameraDevices.first?.id)
+                            Button(dev.name) {
+                                controller.overlayConfig.cameraDeviceID = dev.id
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(selected ? .cyan : Color.white.opacity(0.12))
+                            .controlSize(.mini)
+                        }
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                labeledSlider("Mix", value: Binding(
+                    get: { Double(controller.overlayConfig.cameraOpacity) },
+                    set: { controller.overlayConfig.cameraOpacity = Float($0) }
+                ), range: 0...1)
+                if !controller.overlayConfig.cameraFullScreen {
+                    labeledSlider("Size", value: Binding(
+                        get: { Double(controller.overlayConfig.cameraScale) },
+                        set: { controller.overlayConfig.cameraScale = Float($0) }
+                    ), range: 0.14...0.60)
+                }
+            }
+
+            if let camErr = controller.cameraErrorText, !camErr.isEmpty {
+                Text(camErr)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+            }
+        }
+        .padding(7)
+        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    // MARK: Audio-Track Fallback Visualizer & Global A/V Sync Offset
+
+    private var boothToolsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text("AUDIO FALLBACK:")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                ForEach(FallbackVisualizerMode.allCases) { vis in
+                    Button(vis == .off ? "Off" : vis.label) {
+                        controller.fallbackVisualizer = vis
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(controller.fallbackVisualizer == vis ? .purple : Color.white.opacity(0.12))
+                    .controlSize(.mini)
+                }
+            }
+
+            HStack(spacing: 6) {
+                Text(String(format: "A/V Sync: %+.0f ms", controller.avLatencyOffsetMs))
+                    .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(abs(controller.avLatencyOffsetMs) > 1 ? .cyan : .secondary)
+                    .frame(width: 96, alignment: .leading)
+                Slider(value: $controller.avLatencyOffsetMs, in: -250.0...250.0, step: 5.0)
+                    .controlSize(.mini)
+                    .tint(.cyan)
+                Button("0ms") {
+                    controller.avLatencyOffsetMs = 0.0
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("Reset A/V lip-sync / projector latency offset to 0 ms")
+            }
+        }
+        .padding(7)
+        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
     }
 
     // MARK: Logo / Image Overlay Controls

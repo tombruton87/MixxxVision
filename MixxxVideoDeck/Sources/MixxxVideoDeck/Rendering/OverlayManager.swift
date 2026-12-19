@@ -74,6 +74,15 @@ public struct OverlayConfig: Equatable, Codable, Sendable {
     // Auto "Now Playing" Lower-Third
     public var autoNowPlaying: Bool = false
 
+    // Live Camera / Crowd Cam Input
+    public var cameraEnabled: Bool = false
+    public var cameraDeviceID: String? = nil
+    public var cameraFullScreen: Bool = false   // false = PiP corner, true = full screen
+    public var cameraOpacity: Float = 0.92
+    public var cameraScale: Float = 0.28        // PiP height fraction
+    public var cameraPosX: Float = 0.16         // PiP default bottom-left
+    public var cameraPosY: Float = 0.80
+
     public init() {}
 }
 

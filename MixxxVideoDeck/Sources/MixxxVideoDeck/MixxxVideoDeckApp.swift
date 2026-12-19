@@ -37,6 +37,16 @@ struct MixxxVideoDeckApp: App {
                 }
                 .keyboardShortcut("f", modifiers: [.command])
 
+                Button(controller.isBlackoutActive ? "End Master Blackout" : "Master Blackout (Smooth Fade)") {
+                    controller.isBlackoutActive.toggle()
+                }
+                .keyboardShortcut("b", modifiers: [.command])
+
+                Button(controller.overlayConfig.cameraEnabled ? "Turn Live Camera Off" : "Turn Live Camera On") {
+                    controller.overlayConfig.cameraEnabled.toggle()
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+
                 Divider()
 
                 Button(controller.showMainGraphicsOverlayPanel ? "Hide Overlays Panel" : "Show Overlays Panel (Logo / Text / Border Fill)") {
