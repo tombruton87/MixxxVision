@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MixxxVision — Native macOS Video DJ Companion for Mixxx</title>
+  <link rel="icon" type="image/png" href="images/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <img src="images/icon.png" alt="MixxxVision" />
+        <span>MixxxVision</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html" class="active">Overview</a>
+        <a href="setup.html">Setup Tutorial</a>
+        <a href="guide.html">Features &amp; MIDI Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="https://github.com/tombruton87/MixxxVision" target="_blank" rel="noopener">GitHub &nearr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <img class="hero-icon" src="images/icon.png" alt="MixxxVision Dual-Deck DJ Goggles Icon" />
+      <h1>MixxxVision</h1>
+      <p class="lead">
+        Ultra-low-latency, native macOS Video DJ companion for <strong>Mixxx</strong>.
+        Syncs 2 decks over macOS's built-in IAC Driver with 26 GPU Metal transitions, 11 live video FX,
+        graphics overlays, MIDI Learn, and a floating HUD that sits right over Fullscreen Mixxx.
+      </p>
+      <div class="badges">
+        <span class="badge cyan">macOS 14+ &bull; Apple Silicon Native</span>
+        <span class="badge orange">Mixxx 2.4 / 2.5 Compatible</span>
+        <span class="badge">Swift + Metal 60/120fps</span>
+        <span class="badge">Zero Third-Party Dependencies</span>
+        <span class="badge">MIT License</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn primary" href="setup.html">Get Started (5-Min Setup) &rarr;</a>
+        <a class="btn" href="guide.html">Transitions, FX &amp; MIDI Guide</a>
+        <a class="btn" href="troubleshooting.html">Troubleshooting FAQ</a>
+      </div>
+    </section>
+
+    <h2 class="section-title">How It Works</h2>
+    <div class="arch-flow">
+      <div class="arch-node">
+        <strong>Stock Mixxx 2.4 / 2.5</strong>
+        <span>Audio mixing + Traktor/hardware controller</span>
+      </div>
+      <div class="arch-arrow">&rarr;</div>
+      <div class="arch-node">
+        <strong>MixxxVideoBridge.js</strong>
+        <span>14-bit Pitch Bend + CC + SysEx via IAC</span>
+      </div>
+      <div class="arch-arrow">&rarr;</div>
+      <div class="arch-node">
+        <strong>MixxxVision Engine</strong>
+        <span>Auto Track Load + ProRes/RAM Scratch Cache</span>
+      </div>
+      <div class="arch-arrow">&rarr;</div>
+      <div class="arch-node">
+        <strong>Metal 120fps Output</strong>
+        <span>26 Transitions + 11 FX + Overlays &rarr; Projector</span>
+      </div>
+    </div>
+
+    <h2 class="section-title">Built for Live DJ Sets</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Zero-Conflict Mixxx Sync</h3>
+        <p>Output-only IAC MIDI bridge runs right alongside hardware controllers like Native Instruments Traktor Kontrol Z1/Z2 without touching your existing audio or controller mappings.</p>
+      </div>
+      <div class="card">
+        <h3>Hands-Free Auto Track Loading</h3>
+        <p>Indexes your music video folders in memory (&lt;0.1 ms lookup) and matches Mixxx's SysEx track fingerprint the instant you drop a song onto Deck 1 or Deck 2.</p>
+      </div>
+      <div class="card">
+        <h3>&lt;10 ms Video Scratching</h3>
+        <p>Switch between Apple Silicon hardware ProRes 422 Proxy (auto-managed 4 GB LRU cache) or Direct H.264/HEVC/VP9/AV1 + 150-frame unified-RAM cache.</p>
+      </div>
+      <div class="card">
+        <h3>26 Metal Transitions + Random</h3>
+        <p>Hard Cut, Dissolve, Additive, Luma Wipe, 3D Cube, 3D Flip, Iris, Barn Doors, Tile Grid, Swirl, RGB Split, Pixelate, Strobe Cut, Blur Dissolve, and Random auto-pick on load.</p>
+      </div>
+      <div class="card">
+        <h3>11 Live GPU Video FX</h3>
+        <p>Filter Color, RGB Split, Beat Zoom, Kaleidoscope, Mirror, Strobe, Pixel 8-Bit, VHS Glitch, Neon Edges, Invert/Solarize, and Vignette Blur — with Wet, Param, and Mixxx Filter link.</p>
+      </div>
+      <div class="card">
+        <h3>Floating HUD Over Fullscreen Mixxx</h3>
+        <p>Work in native Fullscreen Mixxx on your MacBook while MixxxVision's compact resizable HUD floats on top (with fullscreen-safe Transition, FX, Overlays &amp; MIDI Learn drawers) and the audience sees borderless fullscreen output on the projector.</p>
+      </div>
+      <div class="card">
+        <h3>Smart Channel Fader Linking</h3>
+        <p>1-click toggle (<kbd>&#8984;L</kbd>) lets you mix with either the crossfader or upfaders (driving all 26 transitions at full brightness with centered crossfader, fading to black when faders drop).</p>
+      </div>
+      <div class="card">
+        <h3>Graphics Overlays &amp; Border Fill</h3>
+        <p>PNG Logo Overlay with Beat Bounce, live Text &amp; Scrolling Ticker, Auto "Now Playing" lower-third, blurred Border Fill for 4:3/vertical videos, and 1-click Overlay Presets (<kbd>&#8984;5</kbd>).</p>
+      </div>
+      <div class="card">
+        <h3>MIDI Learn &amp; Passthrough</h3>
+        <p>1-click MIDI Learn from any connected MIDI pad/knob controller, plus built-in IAC Channel 5 passthrough (CC 20–35) for Mixxx script triggers.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">Interface Showcase</h2>
+    <div class="grid-2">
+      <div class="shot-card">
+        <div class="shot-frame">
+          <img src="images/main-window.png" alt="MixxxVision Main Control Window"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="shot-placeholder" style="display:none;">
+            <strong>Main Control Window Screenshot</strong><br/>
+            Run <code>./capture-screenshots.sh</code> to drop <code>docs/images/main-window.png</code> here.
+          </div>
+        </div>
+        <div class="shot-caption">
+          <strong>Main Control Window</strong> — Resizable Deck 1 / Master / Deck 2 Metal monitors, 26 transitions, 11 GPU FX, and ProRes/Direct cache selector.
+        </div>
+      </div>
+
+      <div class="shot-card">
+        <div class="shot-frame">
+          <img src="images/floating-overlay.png" alt="MixxxVision Floating Mini-Overlay over Fullscreen Mixxx"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="shot-placeholder" style="display:none;">
+            <strong>Floating Overlay Over Fullscreen Mixxx</strong><br/>
+            Run <code>./capture-screenshots.sh</code> to drop <code>docs/images/floating-overlay.png</code> here.
+          </div>
+        </div>
+        <div class="shot-caption">
+          <strong>Floating Mini-Overlay (<kbd>&#8679;&#8984;P</kbd>)</strong> — Non-activating HUD that floats right on top of Fullscreen Mixxx with in-panel Transition, FX, GFX, and MIDI Learn drawers.
+        </div>
+      </div>
+    </div>
+
+    <div class="callout tip" style="margin-top: 32px;">
+      <strong>macOS Only &amp; Packaging:</strong> MixxxVision is built natively for <strong>macOS 14+ (Apple Silicon recommended)</strong> to take full advantage of Metal, VideoToolbox, and Apple Silicon unified memory. Build locally with <code>./build.sh</code> or package a drag-to-Applications DMG with <code>./package-dmg.sh</code>.
+    </div>
+  </main>
+
+  <footer>
+    MixxxVision &bull; Open-Source Video DJ Companion for Mixxx &bull; MIT License
+  </footer>
+</body>
+</html>

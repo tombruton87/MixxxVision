@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Setup Tutorial — MixxxVision Documentation</title>
+  <link rel="icon" type="image/png" href="images/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <img src="images/icon.png" alt="MixxxVision" />
+        <span>MixxxVision</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="setup.html" class="active">Setup Tutorial</a>
+        <a href="guide.html">Features &amp; MIDI Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container doc-layout">
+    <div class="doc-header">
+      <h1>Installation &amp; Setup Tutorial</h1>
+      <p>Get MixxxVision synced to Mixxx over macOS's built-in IAC Driver in under 5 minutes.</p>
+    </div>
+
+    <div class="callout ok">
+      <strong>Requirements:</strong> macOS 14 (Sonoma) or newer, Apple Silicon recommended (M1/M2/M3/M4/M5/M6), Mixxx 2.4 or 2.5, and Apple Command Line Tools (<code>xcode-select --install</code>) if building from source. Full Xcode is <em>not</em> required.
+    </div>
+
+    <h2>Step 1: Enable the macOS IAC Driver (Virtual MIDI Bus)</h2>
+    <p>MixxxVision receives 14-bit playhead and crossfader telemetry from Mixxx over macOS's zero-latency built-in virtual MIDI bus.</p>
+    <ol>
+      <li>Open <strong>Audio MIDI Setup</strong> (Spotlight search or <code>/Applications/Utilities/Audio MIDI Setup.app</code>).</li>
+      <li>Press <kbd>&#8984;2</kbd> (or menu <strong>Window &rarr; Show MIDI Studio</strong>).</li>
+      <li>Double-click <strong>IAC Driver</strong>.</li>
+      <li>Check <strong>Device is online</strong>.</li>
+      <li>Under <strong>Ports</strong>, ensure at least one bus exists (default is <code>Bus 1</code>).</li>
+      <li>Click <strong>Apply</strong> and close Audio MIDI Setup.</li>
+    </ol>
+
+    <h2>Step 2: Install <code>MixxxVideoBridge</code> in Mixxx</h2>
+    <p>
+      <code>MixxxVideoBridge</code> is an <strong>output-only</strong> controller script — it defines zero MIDI inputs so it runs alongside your hardware DJ controller (e.g. Native Instruments Traktor Kontrol Z1/Z2, Pioneer DDJ, Numark, Denon) with zero mapping conflicts.
+    </p>
+    <ol>
+      <li>Open <strong>Mixxx</strong> and go to <strong>Preferences &rarr; Controllers</strong> (<kbd>&#8984;,</kbd>).</li>
+      <li>Click the <strong>Open User Mapping Folder</strong> button — Finder will open the exact <code>controllers/</code> directory your Mixxx installation reads.</li>
+      <li>Copy both files from <code>mixxx-bridge/</code> directly into that folder (not inside a subfolder):
+        <ul>
+          <li><code>MixxxVideoBridge.midi.xml</code></li>
+          <li><code>MixxxVideoBridge.js</code></li>
+        </ul>
+      </li>
+      <li><strong>Fully quit Mixxx (<kbd>&#8984;Q</kbd>) and relaunch it.</strong> (Mixxx only scans controller scripts on startup.)</li>
+      <li>Reopen <strong>Preferences &rarr; Controllers</strong>. Leave your hardware DJ controller enabled as-is.</li>
+      <li>Select <strong>IAC Driver Bus 1</strong> in the left sidebar.</li>
+      <li>Check <strong>Enabled</strong>.</li>
+      <li>Under <strong>Load Mapping</strong>, choose <strong>MixxxVideoBridge (IAC Driver)</strong> and click <strong>OK</strong>.</li>
+    </ol>
+
+    <h2>Step 3: Build (or Package DMG) &amp; Launch MixxxVision</h2>
+    <h3>Build <code>MixxxVision.app</code> from Source</h3>
+    <pre><code>git clone https://github.com/tombruton87/MixxxVision.git
+cd MixxxVision
+chmod +x build.sh
+./build.sh
+open build/MixxxVision.app</code></pre>
+
+    <h3>Optional: Build a Drag-to-Applications <code>.dmg</code></h3>
+    <pre><code>chmod +x package-dmg.sh
+./package-dmg.sh 0.2.0</code></pre>
+    <p>This produces <code>build/MixxxVision-0.2.0-arm64.dmg</code> containing <code>MixxxVision.app</code>, the <code>Mixxx-Controller-Bridge</code> folder, and an <code>Applications</code> shortcut.</p>
+
+    <div class="callout warn">
+      <strong>Opening a downloaded unsigned DMG on macOS:</strong> Because open-source ad-hoc builds are not Apple-notarized, macOS Gatekeeper may warn on first launch. Right-click <code>MixxxVision.app</code> &rarr; <strong>Open</strong>, or run:
+      <pre style="margin-top:8px;"><code>xattr -cr /Applications/MixxxVision.app</code></pre>
+    </div>
+
+    <h2>Step 4: Set Up Hands-Free Auto Track Loading</h2>
+    <p><strong>Best launch order:</strong> Open <strong>MixxxVision</strong> first, then launch <strong>Mixxx</strong> so MixxxVision catches Mixxx's initial mixer state immediately.</p>
+    <ol>
+      <li>In MixxxVision's top toolbar, click the orange <strong>Set Video Folder / DB Access</strong> button.</li>
+      <li>Choose <strong>Add Music Video Folder&hellip;</strong> and select the folder(s) containing your <code>.mp4</code> / <code>.mov</code> / <code>.m4v</code> music videos.</li>
+      <li>MixxxVision indexes all video durations in memory (&lt;1 second for hundreds of videos) and remembers your folders across restarts.</li>
+      <li>Drop any video onto <strong>Deck 1</strong> or <strong>Deck 2</strong> in Mixxx — MixxxVision matches its SysEx fingerprint in &lt;0.1 ms and loads the video automatically!</li>
+    </ol>
+
+    <div class="callout tip">
+      <strong>Audio + Companion Video Pairing:</strong> If you prefer loading audio files (<code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, <code>.flac</code>) in Mixxx, you can also grant Mixxx DB access from the same menu — if a matching <code>TrackName.mp4</code> or <code>.mov</code> sits in the same folder next to <code>TrackName.mp3</code>, MixxxVision automatically loads the companion video!
+    </div>
+
+    <h2>Step 5: Live Gig Dual-Screen Workflow</h2>
+    <ol>
+      <li>Connect your external HDMI display or club projector as an extended desktop (not mirrored).</li>
+      <li>Click <strong>Fullscreen &#8984;F</strong> &rarr; select <strong>Fullscreen on Display 2</strong> to send the borderless Program Output straight to the audience screen.</li>
+      <li>Click <strong>Float Overlay</strong> &rarr; <strong>Float Mini-Overlay &amp; Hide Full Window</strong> (or press <kbd>&#8679;&#8984;P</kbd>).</li>
+      <li>Put <strong>Mixxx into Fullscreen</strong> on your MacBook display. MixxxVision's compact HUD stays floating right on top without stealing Mixxx's keyboard shortcuts!</li>
+    </ol>
+  </main>
+
+  <footer>
+    MixxxVision &bull; <a href="guide.html">Next: Features, Transitions, FX &amp; MIDI Guide &rarr;</a>
+  </footer>
+</body>
+</html>

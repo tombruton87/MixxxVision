@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features, Transitions, FX &amp; MIDI Guide — MixxxVision</title>
+  <link rel="icon" type="image/png" href="images/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <img src="images/icon.png" alt="MixxxVision" />
+        <span>MixxxVision</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="setup.html">Setup Tutorial</a>
+        <a href="guide.html" class="active">Features &amp; MIDI Guide</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container doc-layout">
+    <div class="doc-header">
+      <h1>Features, Transitions, FX &amp; MIDI Guide</h1>
+      <p>Complete reference for live mixing, Metal transitions, GPU FX, graphics overlays, and MIDI Learn.</p>
+    </div>
+
+    <h2>Keyboard Shortcuts</h2>
+    <table>
+      <thead>
+        <tr><th>Shortcut</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><kbd>&#8984;F</kbd> / <kbd>Esc</kbd></td><td>Toggle / exit borderless fullscreen Program Output</td></tr>
+        <tr><td><kbd>&#8679;&#8984;O</kbd></td><td>Show Program Output window</td></tr>
+        <tr><td><kbd>&#8679;&#8984;P</kbd></td><td>Toggle Floating Mini-Overlay (floats over Fullscreen Mixxx)</td></tr>
+        <tr><td><kbd>&#8984;5</kbd></td><td>Toggle Graphics Overlays Panel (Logo, Text/Ticker, Border Fill, Presets)</td></tr>
+        <tr><td><kbd>&#8984;L</kbd></td><td>Toggle Smart Channel Volume Fader Linking</td></tr>
+        <tr><td><kbd>&#8984;R</kbd></td><td>Enable Random Transition Mode (auto-rolls on track load)</td></tr>
+        <tr><td><kbd>&#8984;[</kbd> / <kbd>&#8984;]</kbd></td><td>Previous / Next Transition</td></tr>
+        <tr><td><kbd>&#8984;1</kbd> / <kbd>&#8984;2</kbd> / <kbd>&#8984;3</kbd></td><td>Quick select Cut / Dissolve / 3D Cube</td></tr>
+        <tr><td><kbd>&#8984;E</kbd></td><td>Toggle active Video FX On / Off</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Smart Channel Fader Linking (<kbd>&#8984;L</kbd>)</h2>
+    <p>Toggle <strong>Channel Faders: Linked</strong> (Main App) or <strong>Faders</strong> (Floating Overlay) anytime mid-set:</p>
+    <ul>
+      <li><strong>When Linked (ON):</strong> Supports <em>both</em> classic crossfader mixing and upfader-only mixing. With Mixxx's crossfader centered, raising Deck 2's upfader smoothly drives all 26 Metal transitions at 100% brightness (no 50% dimming!). Dropping both faders fades cleanly to black.</li>
+      <li><strong>When Off (XF Only):</strong> Ignores channel volume faders completely — pure crossfader video control.</li>
+    </ul>
+
+    <h2>26 GPU Metal Transitions</h2>
+    <p>Every transition includes a live <strong>Parameter</strong> slider and supports <strong>Random Mode</strong> (automatically picks a fresh transition on each track load).</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Blends (10)</h3>
+        <p>Cut, Dissolve, Additive, Fade To Black, Fade To White, Difference, Multiply, Maximum (Lighten), Minimum (Darken), Luma Wipe</p>
+      </div>
+      <div class="card">
+        <h3>Wipes &amp; Slides (8)</h3>
+        <p>Horizontal Wipe, Vertical Wipe, Diagonal Wipe, Iris Circle, Barn Doors, Push Slide, Tile Grid, Venetian Blinds</p>
+      </div>
+      <div class="card">
+        <h3>3D &amp; Club FX (8)</h3>
+        <p>3D Cube, 3D Flip, Zoom Punch, Swirl Vortex, RGB Split, Pixelate, Strobe Cut, Blur Dissolve</p>
+      </div>
+    </div>
+
+    <h2>11 Live Metal Video FX</h2>
+    <p>Identical controls in both the Main Window and the Floating Overlay's fullscreen-safe <strong>FX</strong> drawer: <code>&lsaquo;/&rsaquo;</code> steppers, <strong>Wet (Amount)</strong> slider, context-labeled <strong>Param</strong> slider, and a <strong>Filter &rarr; FX</strong> toggle (when ON, Mixxx's QuickEffect Filter knobs modulate FX Wet strength live).</p>
+    <table>
+      <thead>
+        <tr><th>Effect</th><th>Parameter Control</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Filter Color</strong></td><td>Warm / Cool</td><td>Warm amber low-pass / crisp cyan high-pass color tint + beat glow</td></tr>
+        <tr><td><strong>RGB Split</strong></td><td>Angle</td><td>Directional chromatic R/G/B aberration split with beat kick</td></tr>
+        <tr><td><strong>Beat Zoom</strong></td><td>Bounce</td><td>Rhythmic zoom punch synced to Mixxx's beat pulse</td></tr>
+        <tr><td><strong>Kaleidoscope</strong></td><td>Folds (3–12)</td><td>Rotating multi-segment mirror kaleidoscope</td></tr>
+        <tr><td><strong>Mirror</strong></td><td>H / Quad</td><td>Horizontal club mirror (&lt;50%) or 4-way quadrant mirror (&ge;50%)</td></tr>
+        <tr><td><strong>Strobe</strong></td><td>Rate (2–20 Hz)</td><td>Rhythmic high-contrast brightness/black strobe</td></tr>
+        <tr><td><strong>Pixel 8-Bit</strong></td><td>Posterize</td><td>Retro mosaic pixelation with optional color quantization</td></tr>
+        <tr><td><strong>VHS Glitch</strong></td><td>Jitter</td><td>Horizontal scanline displacement tears, RGB shift, and CRT lines</td></tr>
+        <tr><td><strong>Neon Edges</strong></td><td>Hue</td><td>Glowing Sobel edge outlines over darkened video</td></tr>
+        <tr><td><strong>Invert</strong></td><td>Solarize</td><td>Negative / solarize threshold blend</td></tr>
+        <tr><td><strong>Vignette Blur</strong></td><td>Vignette</td><td>Radial soft focus blur with club spotlight vignette</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Graphics Overlays (<kbd>&#8984;5</kbd> / <code>GFX</code>)</h2>
+    <ul>
+      <li><strong>Border Fill:</strong> Replaces black pillarboxes/letterboxes on 4:3 classic music videos or vertical clips with a blurred, dimmed aspect-filled background of the active video.</li>
+      <li><strong>Logo / Image Overlay:</strong> Drop any transparent <code>.png</code> logo, route to <strong>Master</strong>, <strong>Deck 1</strong>, or <strong>Deck 2</strong>, snap to corners (<code>TL</code>/<code>TR</code>/<code>BL</code>/<code>BR</code>), adjust Mix/Scale/X/Y, and enable <strong>Beat Bounce</strong>.</li>
+      <li><strong>Text &amp; Scrolling Ticker:</strong> Type live crowd shoutouts or venue messages, pick color &amp; backdrop pill, and set <code>Scroll &gt; 0</code> for a silky 120 fps marquee ticker.</li>
+      <li><strong>Auto "Now Playing":</strong> Automatically fades in a 7.5-second lower-third (<code>NOW PLAYING &bull; Artist — Title</code>) whenever a new active track enters the mix.</li>
+      <li><strong>Overlay Presets:</strong> 1-click recall of saved overlay layouts (ships with <em>Clean Output</em>, <em>Corner Logo + Now Playing</em>, and <em>Bottom Ticker</em>).</li>
+    </ul>
+
+    <h2>ProRes Scratch Cache vs. Direct MP4 + RAM</h2>
+    <ul>
+      <li><strong>ProRes Cache (4 GB LRU):</strong> Background-transcodes loaded MP4s using Apple Silicon's hardware Media Engine into video-only all-I-frame ProRes 422 Proxy in <code>/tmp/MixxxVideoCache</code> for &lt;5 ms reverse scratching anywhere in the track. Automatically evicts oldest tracks once the cache reaches 4 GB.</li>
+      <li><strong>Direct MP4 + RAM:</strong> Zero transcoding and zero temp disk writes — decodes H.264/HEVC/VP9/AV1 directly via Apple VideoToolbox with a 150-frame unified-RAM scratch window per deck.</li>
+    </ul>
+
+    <h2>MIDI Learn &amp; IAC Channel 5 Passthrough</h2>
+    <p>Open <strong>MIDI Map</strong> (Main Window) or <strong>MIDI</strong> (Floating Overlay) to bind any hardware MIDI pad, button, or knob directly over Fullscreen Mixxx. MixxxVision listens to connected hardware controllers for overlay controls without ever interfering with Mixxx's deck playhead sync.</p>
+    <table>
+      <thead>
+        <tr><th>Overlay Action</th><th>Type</th><th>Default IAC Ch 5 CC (<code>0xB4</code>)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Next / Previous Transition</td><td>Trigger</td><td>CC 20 / CC 21</td></tr>
+        <tr><td>Random / Roll Transition</td><td>Trigger</td><td>CC 22</td></tr>
+        <tr><td>Transition Parameter</td><td>Continuous (0–127)</td><td>CC 23</td></tr>
+        <tr><td>Next / Previous Video FX</td><td>Trigger</td><td>CC 24 / CC 25</td></tr>
+        <tr><td>Video FX On / Off</td><td>Toggle</td><td>CC 26</td></tr>
+        <tr><td>FX Amount (Wet) / FX Parameter</td><td>Continuous (0–127)</td><td>CC 27 / CC 28</td></tr>
+        <tr><td>Channel Faders Link</td><td>Toggle</td><td>CC 29</td></tr>
+        <tr><td>Toggle Floating Overlay / Output Fullscreen</td><td>Toggle</td><td>CC 30 / CC 31</td></tr>
+        <tr><td>Toggle Logo / Text / Now Playing / Border Fill</td><td>Toggle / Trigger</td><td>CC 32 / CC 33 / CC 34 / CC 35</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Mixxx Bridge MIDI Protocol Reference</h2>
+    <table>
+      <thead>
+        <tr><th>MIDI Message</th><th>Channel</th><th>Mixxx ControlObject</th><th>Mapping</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Pitch Bend <code>0xE0</code></td><td>Ch 1</td><td><code>[Channel1] playposition</code></td><td>14-bit (<code>0..16383</code>) &rarr; <code>0.0..1.0</code></td></tr>
+        <tr><td>Pitch Bend <code>0xE1</code></td><td>Ch 2</td><td><code>[Channel2] playposition</code></td><td>14-bit (<code>0..16383</code>) &rarr; <code>0.0..1.0</code></td></tr>
+        <tr><td>Pitch Bend <code>0xE2</code></td><td>Ch 3</td><td><code>[Master] crossfader</code></td><td>14-bit (<code>0..16383</code>) &rarr; <code>-1.0..+1.0</code></td></tr>
+        <tr><td>CC 1–12 <code>0xB3</code></td><td>Ch 4</td><td>Vol, Play, Loaded, Rate, Filter, Beat</td><td>7-bit (<code>0..127</code>)</td></tr>
+        <tr><td>SysEx <code>F0 7D 4D 56 01 &hellip; F7</code></td><td>&mdash;</td><td>Track Fingerprint on <code>track_loaded</code></td><td>Deck, <code>durationMs</code>, <code>sampleRate</code>, <code>trackSamples</code></td></tr>
+      </tbody>
+    </table>
+  </main>
+
+  <footer>
+    MixxxVision &bull; <a href="troubleshooting.html">Next: Troubleshooting &amp; FAQ &rarr;</a>
+  </footer>
+</body>
+</html>

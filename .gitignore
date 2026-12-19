@@ -1,0 +1,18 @@
+# Swift Package Manager & macOS builds
+.build/
+MixxxVideoDeck/.build/
+MixxxVideoDeck/.swiftpm/
+build/
+*.xcodeproj
+*.xcworkspace
+DerivedData/
+
+# macOS clutter
+.DS_Store
+._*
+*.swp
+*~
+
+# Runtime logs & temp caches
+*.log
+/tmp/

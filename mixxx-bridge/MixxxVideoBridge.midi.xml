@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxControllerPreset schemaVersion="1" mixxxVersion="2.1+">
+    <info>
+        <name>MixxxVideoBridge (IAC Driver)</name>
+        <author>MixxxVideoDeck</author>
+        <description>Output-only virtual MIDI bridge for MixxxVideoDeck on macOS over IAC Driver.</description>
+        <forums>https://mixxx.org</forums>
+    </info>
+    <controller id="MixxxVideoBridge">
+        <scriptfiles>
+            <file filename="MixxxVideoBridge.js" functionprefix="MixxxVideoBridge"/>
+        </scriptfiles>
+        <controls>
+        </controls>
+        <outputs>
+        </outputs>
+    </controller>
+</MixxxControllerPreset>

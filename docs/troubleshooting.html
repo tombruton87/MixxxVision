@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Troubleshooting &amp; FAQ — MixxxVision</title>
+  <link rel="icon" type="image/png" href="images/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <img src="images/icon.png" alt="MixxxVision" />
+        <span>MixxxVision</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="setup.html">Setup Tutorial</a>
+        <a href="guide.html">Features &amp; MIDI Guide</a>
+        <a href="troubleshooting.html" class="active">Troubleshooting</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container doc-layout">
+    <div class="doc-header">
+      <h1>Troubleshooting &amp; Diagnostics FAQ</h1>
+      <p>Quick fixes for the most common Mixxx, IAC Driver, macOS permissions, and video codec issues.</p>
+    </div>
+
+    <details class="faq" open>
+      <summary>MixxxVideoBridge (IAC Driver) does not appear in Mixxx Preferences</summary>
+      <div class="faq-body">
+        <ol>
+          <li>Open Mixxx &rarr; <strong>Preferences &rarr; Controllers</strong> and click <strong>Open User Mapping Folder</strong>. Make sure both <code>MixxxVideoBridge.midi.xml</code> and <code>MixxxVideoBridge.js</code> sit <em>directly</em> inside that folder (not inside a nested subfolder).</li>
+          <li><strong>Completely quit Mixxx (<kbd>&#8984;Q</kbd>) and reopen it</strong> — Mixxx only scans controller presets on startup.</li>
+          <li>Note that <strong>MixxxVideoBridge (IAC Driver)</strong> appears inside the <strong>Load Mapping</strong> dropdown on the right <em>after</em> you click <strong>IAC Driver Bus 1</strong> in the left sidebar.</li>
+          <li>If <strong>IAC Driver Bus 1</strong> isn't in the left sidebar at all, enable <strong>Device is online</strong> in macOS <strong>Audio MIDI Setup &rarr; MIDI Studio (<kbd>&#8984;2</kbd>) &rarr; IAC Driver</strong> and restart Mixxx.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary>Videos don't auto-load when I drop tracks onto decks in Mixxx</summary>
+      <div class="faq-body">
+        <p>On modern macOS (14+), Apple privacy (TCC) blocks apps from reading Mixxx's sandboxed container (<code>~/Library/Containers/org.mixxx.mixxx/.../mixxxdb.sqlite</code>) by default.</p>
+        <ul>
+          <li><strong>Fastest fix (Recommended):</strong> Click <strong>Set Video Folder / DB Access</strong> in MixxxVision's top bar and choose <strong>Add Music Video Folder&hellip;</strong>. MixxxVision indexes your videos in RAM and matches tracks in &lt;0.1 ms with zero SQLite permission issues.</li>
+          <li><strong>SQLite DB option:</strong> From that same menu, click <strong>Grant Mixxx DB Folder Access&hellip;</strong> (or grant Full Disk Access to <code>MixxxVision.app</code> in System Settings &rarr; Privacy &amp; Security).</li>
+          <li><strong>Check the MIDI LED:</strong> Confirm the top-left status dot flashes <strong>green</strong> when you load or play a track in Mixxx.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary>"Cannot Decode" or black screen on a specific MP4 file</summary>
+      <div class="faq-body">
+        <p>MixxxVision automatically enables Apple's built-in VideoToolbox supplemental decoders for <strong>VP9</strong> and <strong>AV1</strong> alongside native <strong>H.264</strong>, <strong>HEVC</strong>, and <strong>ProRes</strong>.</p>
+        <p>If an older or exotic file (e.g. MKV, WMV, DivX, or 10-bit Hi10P H.264) still cannot decode, MixxxVision displays the exact <code>[codec: xxxx]</code> FourCC in orange below the deck strip. Re-encode that track to standard H.264 MP4 (or ProRes MOV) using HandBrake or FFmpeg.</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary>Controls/dropdowns inside the Floating Overlay when Mixxx is in Fullscreen</summary>
+      <div class="faq-body">
+        <p>MixxxVision's Floating Mini-Overlay uses custom <strong>in-panel drawers</strong> (for Transitions, FX, GFX Overlays, and MIDI Learn) specifically because macOS blocks standard <code>NSMenu</code> popups from non-activating windows over another app's fullscreen Space.</p>
+        <p>Always use the Floating Overlay (<kbd>&#8679;&#8984;P</kbd>) when running Mixxx in native macOS Fullscreen.</p>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary>macOS says "MixxxVision cannot be opened because the developer cannot be verified"</summary>
+      <div class="faq-body">
+        <p>Unsigned/ad-hoc open-source macOS builds trigger Gatekeeper on first run. Right-click <code>MixxxVision.app</code> &rarr; <strong>Open</strong> &rarr; <strong>Open</strong>, or clear the quarantine attribute once in Terminal:</p>
+        <pre><code>xattr -cr /Applications/MixxxVision.app</code></pre>
+      </div>
+    </details>
+
+    <details class="faq">
+      <summary>ProRes cache disk space (/tmp/MixxxVideoCache)</summary>
+      <div class="faq-body">
+        <p>In <strong>ProRes Cache (4 GB)</strong> mode, MixxxVision automatically evicts the oldest cached <code>.mov</code> files once <code>/tmp/MixxxVideoCache</code> exceeds 4 GB, and macOS also cleans <code>/tmp</code> on reboot.</p>
+        <p>You can also click <strong>Clear ProRes Disk Cache</strong> in the toolbar's cache menu, or switch to <strong>Direct MP4 + RAM</strong> mode for zero temp disk writes.</p>
+      </div>
+    </details>
+
+    <h2>Checking Live Diagnostics</h2>
+    <p>MixxxVision writes a lightweight runtime log every session to <code>/tmp/MixxxVideoDeck.log</code> (including Metal GPU status, IAC MIDI packet counts, Track Fingerprint SysEx receipts, and active deck decode state). To inspect it live:</p>
+    <pre><code>tail -f /tmp/MixxxVideoDeck.log</code></pre>
+  </main>
+
+  <footer>
+    MixxxVision &bull; <a href="index.html">Back to Overview</a>
+  </footer>
+</body>
+</html>
