@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tutorials — MixxxVision Documentation</title>
+  <link rel="icon" type="image/png" href="images/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <img src="images/icon.png" alt="MixxxVision" />
+        <span>MixxxVision</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="setup.html">Setup</a>
+        <a href="tutorials.html" class="active">Tutorials</a>
+        <a href="guide.html">Reference</a>
+        <a href="troubleshooting.html">Troubleshooting</a>
+        <a href="https://github.com/tombruton87/MixxxVision" target="_blank" rel="noopener">GitHub &nearr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container doc-layout">
+    <div class="doc-header">
+      <h1>Step-by-Step DJ Tutorials</h1>
+      <p>Hands-on walkthroughs for dual-screen club setups, MIDI Learn, live branding overlays, upfader video mixing, and performance tuning.</p>
+    </div>
+
+    <div class="callout tip">
+      <strong>Jump to a tutorial:</strong>
+      <a href="#dual-screen">1. Dual-Screen Club Setup</a> &bull;
+      <a href="#midi-learn">2. MIDI Learn &amp; Passthrough</a> &bull;
+      <a href="#overlays">3. Logos, Tickers &amp; Now Playing</a> &bull;
+      <a href="#fader-mixing">4. Upfader vs. Crossfader Mixing</a> &bull;
+      <a href="#cache-tuning">5. ProRes vs. Direct RAM Tuning</a>
+    </div>
+
+    <!-- Tutorial 1 -->
+    <h2 id="dual-screen">Tutorial 1: Running Mixxx Fullscreen + Floating Overlay + External Projector</h2>
+    <p>This is the recommended live-booth layout: Mixxx takes over your entire laptop screen, MixxxVision's compact HUD floats cleanly on top, and the audience sees a clean borderless video feed on your external display or projector.</p>
+    <ol>
+      <li><strong>Configure your Mac displays:</strong> Open <em>System Settings &rarr; Displays</em> and set your HDMI projector or second monitor to <strong>Extended Display</strong> (not Mirrored).</li>
+      <li><strong>Launch in order:</strong> Open <code>MixxxVision.app</code> first, then open <strong>Mixxx</strong>. Confirm the top-left LED in MixxxVision flashes <strong>green</strong> when you move Mixxx's crossfader.</li>
+      <li><strong>Send Program Output to the audience screen:</strong> In MixxxVision's top toolbar, click the dropdown arrow on <strong>Fullscreen &#8984;F</strong> and choose <strong>Fullscreen on Display 2</strong>. Your audience monitor immediately goes borderless fullscreen at 60/120 fps.</li>
+      <li><strong>Switch to the Floating Mini-Overlay:</strong> Click <strong>Float Overlay &rarr; Float Mini-Overlay &amp; Hide Full Window</strong> (or press <kbd>&#8679;&#8984;P</kbd>).</li>
+      <li><strong>Maximize Mixxx:</strong> Click Mixxx's green Fullscreen button. MixxxVision's compact floating bar stays right on top of Fullscreen Mixxx without stealing keyboard shortcuts!</li>
+      <li><strong>Customize preview proportions:</strong> Drag the vertical dividers between <strong>D1 &harr; MASTER</strong> and <strong>MASTER &harr; D2</strong> to make the left/right deck previews larger or smaller (double-click any divider to reset).</li>
+    </ol>
+
+    <div class="shot-card" style="margin: 18px 0;">
+      <div class="shot-frame">
+        <img src="images/floating-overlay.png" alt="MixxxVision Floating Mini-Overlay over Fullscreen Mixxx"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="shot-placeholder" style="display:none;">
+          <strong>Floating Mini-Overlay Over Fullscreen Mixxx</strong><br/>
+          Capture with <code>./capture-screenshots.sh</code> &rarr; <code>docs/images/floating-overlay.png</code>
+        </div>
+      </div>
+      <div class="shot-caption">
+        <strong>Tip:</strong> Click <strong>Transition</strong>, <strong>FX</strong>, <strong>GFX</strong>, or <strong>MIDI</strong> inside the floating bar to open fullscreen-safe in-panel drawers directly over Mixxx.
+      </div>
+    </div>
+
+    <!-- Tutorial 2 -->
+    <h2 id="midi-learn">Tutorial 2: Controlling Transitions, FX &amp; Overlays from Your MIDI Controller</h2>
+    <p>You can map unused buttons, pads, or knobs on any connected MIDI controller (such as a Traktor Kontrol F1/Z1/Z2, Launchpad, or Korg nanoKONTROL) directly to MixxxVision — even while Mixxx is in Fullscreen.</p>
+    <ol>
+      <li>Plug in your MIDI controller and make sure it appears in macOS Audio MIDI Setup.</li>
+      <li>In MixxxVision, click <strong>MIDI Map</strong> (Main Window) or <strong>MIDI</strong> (Floating Overlay).</li>
+      <li>Ensure <strong>Hardware MIDI</strong> is checked. You should see your controller's name listed in green (<em>Hardware MIDI active: &hellip;</em>).</li>
+      <li>Click <strong>Learn</strong> next to any action — for example, <strong>Next Transition</strong>, <strong>FX Amount (Wet)</strong>, or <strong>Toggle Logo Overlay</strong>. The button turns orange (<code>Move&hellip;</code>).</li>
+      <li>Press the pad/button or twist the knob on your hardware controller. MixxxVision immediately binds that CC/Note and saves it permanently.</li>
+      <li><strong>Recommended 4-control live starter map:</strong>
+        <ul>
+          <li>Pad 1 &rarr; <strong>Next Transition</strong></li>
+          <li>Pad 2 &rarr; <strong>Video FX On / Off</strong></li>
+          <li>Knob 1 &rarr; <strong>FX Amount (Wet)</strong></li>
+          <li>Knob 2 &rarr; <strong>FX Parameter</strong></li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="shot-card" style="margin: 18px 0;">
+      <div class="shot-frame">
+        <img src="images/midi-learn.png" alt="MixxxVision MIDI Learn and Passthrough Drawer"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="shot-placeholder" style="display:none;">
+          <strong>MIDI Learn &amp; Passthrough Drawer</strong><br/>
+          Capture with <code>./capture-screenshots.sh</code> &rarr; <code>docs/images/midi-learn.png</code>
+        </div>
+      </div>
+      <div class="shot-caption">
+        <strong>Mixxx Script Passthrough:</strong> Any Mixxx script can also trigger overlay controls over IAC Channel 5 (<code>0xB4</code>, CC 20–35) via <code>MixxxVideoBridge.sendOverlayPassthrough(cc, value01)</code>.
+      </div>
+    </div>
+
+    <!-- Tutorial 3 -->
+    <h2 id="overlays">Tutorial 3: Live Branding — Logos, Scrolling Shoutouts &amp; Auto "Now Playing"</h2>
+    <p>Add club/DJ watermarks, live crowd shoutouts, automatic track lower-thirds, and blurred border fills for 4:3 classics — all rendered at 120 fps in Metal.</p>
+    <ol>
+      <li>Open the Overlays drawer by clicking <strong>Overlays</strong> (<kbd>&#8984;5</kbd>) in the Main Window or <strong>GFX</strong> in the Floating Overlay.</li>
+      <li><strong>Eliminate black bars on 4:3 / vertical clips:</strong> Keep <strong>Border Fill: ON</strong> so pillarboxes automatically fill with a softly blurred, dimmed background copy of the active video.</li>
+      <li><strong>Add your DJ or venue logo:</strong>
+        <ul>
+          <li>Click <strong>Choose PNG&hellip;</strong> (or drag a transparent <code>.png</code> directly onto the drop pill).</li>
+          <li>Choose whether the logo sits on <strong>Master</strong> (always steady over transitions) or <strong>Deck 1 / Deck 2</strong> (moves with 3D Cube / Wipes!).</li>
+          <li>Use the quick corner snap buttons (<code>TL</code>, <code>TR</code>, <code>BL</code>, <code>BR</code>) and adjust <strong>Scale</strong>, <strong>Mix</strong>, and <strong>Beat Bounce</strong>.</li>
+        </ul>
+      </li>
+      <li><strong>Fire a live shoutout or scrolling ticker:</strong>
+        <ul>
+          <li>Type your message (e.g. <code>HAPPY BIRTHDAY SARAH!</code>), pick a color swatch, and toggle <strong>Text: ON</strong>.</li>
+          <li>Leave <strong>Scroll</strong> at <code>0</code> for a static centered banner, or drag <strong>Scroll</strong> right for a smooth 120 fps bottom marquee ticker.</li>
+        </ul>
+      </li>
+      <li><strong>Enable Auto "Now Playing":</strong> Click <strong>Auto Now Playing: ON</strong>. Every time a new track enters the mix, MixxxVision smoothly fades in <code>NOW PLAYING &bull; Artist — Title</code> for 7.5 seconds.</li>
+      <li><strong>Save as a 1-click Preset:</strong> Type a name like <em>Saturday Club Look</em> into <code>New preset&hellip;</code> and click <strong>+ Save</strong>.</li>
+    </ol>
+
+    <div class="shot-card" style="margin: 18px 0;">
+      <div class="shot-frame">
+        <img src="images/overlays-panel.png" alt="MixxxVision Graphics Overlays Drawer"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="shot-placeholder" style="display:none;">
+          <strong>Graphics Overlays Panel (Logo, Text/Ticker, Auto Now Playing, Border Fill)</strong><br/>
+          Capture with <code>./capture-screenshots.sh</code> &rarr; <code>docs/images/overlays-panel.png</code>
+        </div>
+      </div>
+      <div class="shot-caption">
+        <strong>Presets:</strong> Switch cleanly between <em>Clean Output</em>, <em>Corner Logo + Now Playing</em>, <em>Bottom Ticker</em>, or your own custom presets mid-set.
+      </div>
+    </div>
+
+    <!-- Tutorial 4 -->
+    <h2 id="fader-mixing">Tutorial 4: Upfader Mixing vs. Crossfader Mixing (<kbd>&#8984;L</kbd>)</h2>
+    <p>Every DJ mixes differently. MixxxVision's <strong>Smart Channel Fader Linking</strong> adapts automatically to your style:</p>
+    <ul>
+      <li><strong>Upfader-only DJs (crossfader left centered):</strong> Turn <strong>Channel Faders: Linked</strong> (<kbd>&#8984;L</kbd>) <strong>ON</strong>. With Deck 1 up and Deck 2 down, Deck 1 displays at full 100% brightness (never dimmed to 50%). As you push Deck 2's channel fader up, MixxxVision smoothly animates your selected transition (3D Cube, Dissolve, Wipe, Swirl, etc.) into Deck 2! Pulling both faders down fades cleanly to black.</li>
+      <li><strong>Scratch / Crossfader DJs:</strong> Select the <strong>Cut</strong> transition (<kbd>&#8984;1</kbd>) and adjust <strong>Cut Point</strong> (<code>0.15</code> for sharp scratch cut-ins, <code>0.50</code> for center cut). Leave <strong>Channel Faders</strong> ON if you want channel faders to fade to black, or toggle <strong>OFF (XF Only)</strong> for pure crossfader control regardless of channel fader position.</li>
+    </ul>
+
+    <div class="shot-card" style="margin: 18px 0;">
+      <div class="shot-frame">
+        <img src="images/transitions-fx.png" alt="MixxxVision Transitions and GPU FX Drawer"
+             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+        <div class="shot-placeholder" style="display:none;">
+          <strong>Transitions &amp; 11-Effect GPU FX Rack</strong><br/>
+          Capture with <code>./capture-screenshots.sh</code> &rarr; <code>docs/images/transitions-fx.png</code>
+        </div>
+      </div>
+      <div class="shot-caption">
+        <strong>Pro Tip:</strong> Enable <strong>Random</strong> transition mode (<kbd>&#8984;R</kbd>) to automatically pick a fresh transition whenever you load a new track, and keep <strong>Filter &rarr; FX: ON</strong> so Mixxx's Filter knobs dynamically drive FX Wet intensity.
+      </div>
+    </div>
+
+    <!-- Tutorial 5 -->
+    <h2 id="cache-tuning">Tutorial 5: Performance Tuning — ProRes 4 GB Cache vs. Direct MP4 + RAM</h2>
+    <p>In the top toolbar, click the cache mode button (<strong>ProRes</strong> / <strong>Direct</strong>) to choose the best strategy for your gig:</p>
+    <table>
+      <thead>
+        <tr><th>Mode</th><th>How It Works</th><th>Best For</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ProRes Cache (4 GB)</strong></td>
+          <td>Plays your original MP4 immediately while Apple Silicon's hardware Media Engine transcodes a video-only ProRes 422 Proxy copy into <code>/tmp/MixxxVideoCache</code> (auto-evicting oldest tracks past 4 GB).</td>
+          <td>Heavy turntable scratching, backspins, and instant cue juggling anywhere in a video (&lt;5 ms random seek).</td>
+        </tr>
+        <tr>
+          <td><strong>Direct MP4 + RAM</strong></td>
+          <td>Zero transcoding and zero temp disk writes — uses hardware VideoToolbox decoding (H.264, HEVC, VP9, AV1) backed by a 150-frame unified-RAM scratch cache per deck.</td>
+          <td>Long 4–6 hour sets, low free SSD space, or smooth beatmatched mixing without extended multi-second backspins.</td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <footer>
+    MixxxVision &bull; <a href="guide.html">Next: Full Feature &amp; MIDI Reference &rarr;</a>
+  </footer>
+</body>
+</html>

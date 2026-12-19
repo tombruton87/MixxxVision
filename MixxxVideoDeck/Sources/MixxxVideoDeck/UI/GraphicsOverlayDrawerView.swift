@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Reusable MixEmergency-style Graphics Overlay panel (Logo, Text/Ticker, Auto Now Playing,
+/// Reusable Graphics Overlay panel (Logo, Text/Ticker, Auto Now Playing,
 /// Border Fill, and 1-Click Presets). Renders entirely inline with zero NSMenu popups so
 /// it works seamlessly inside the Floating Overlay directly over Fullscreen Mixxx (`⌘5`).
 public struct GraphicsOverlayDrawerView: View {

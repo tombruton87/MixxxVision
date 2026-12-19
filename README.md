@@ -23,7 +23,7 @@
 - **Zero-Patch Mixxx Sync over macOS IAC Driver:** Uses a lightweight output-only Mixxx JavaScript controller script (`MixxxVideoBridge`) streaming 14-bit playhead positions (16,384 steps), 14-bit master crossfader, deck volumes, play states, filter knobs, beat pulses, and Track Fingerprint SysEx — with **zero conflict** alongside hardware DJ controllers like Native Instruments Traktor Kontrol Z1/Z2.
 - **Hands-Free Automatic Track Loading:** Indexes your music video folders in memory (<0.1 ms lookup) and watches Mixxx's `mixxxdb.sqlite` so loading a track in Mixxx automatically loads and syncs its matching `.mp4` / `.mov` / `.m4v` (or sibling video file next to an `.mp3`/`.wav`).
 - **Zero-Lag Scratching Engine:** Choose between **ProRes 422 Proxy (4 GB rolling LRU cache)** using Apple Silicon's hardware Media Engine for all-I-frame <5 ms reverse scratching, or **Direct H.264/HEVC/VP9/AV1 + 150-frame unified-RAM scratch cache** (zero temp disk writes).
-- **26 MixEmergency-Style Metal Transitions + Random Mode:** Cut, Dissolve, Additive, Fade to Black/White, Difference, Multiply, Maximum/Minimum, Luma Wipe, Horizontal/Vertical/Diagonal Wipes, Iris Circle, Barn Doors, Push Slide, Tile Grid, Venetian Blinds, 3D Cube, 3D Flip, Zoom Punch, Swirl Vortex, RGB Split, Pixelate, Strobe Cut, and Blur Dissolve — all with a live Parameter slider.
+- **26 Pro GPU Metal Transitions + Random Mode:** Cut, Dissolve, Additive, Fade to Black/White, Difference, Multiply, Maximum/Minimum, Luma Wipe, Horizontal/Vertical/Diagonal Wipes, Iris Circle, Barn Doors, Push Slide, Tile Grid, Venetian Blinds, 3D Cube, 3D Flip, Zoom Punch, Swirl Vortex, RGB Split, Pixelate, Strobe Cut, and Blur Dissolve — all with a live Parameter slider.
 - **11 Real-Time GPU Video Effects:** Filter Color, RGB Split, Beat Zoom, Kaleidoscope, Mirror (H / 4-Quad), Strobe, Pixel 8-Bit, VHS Glitch, Neon Edges, Invert/Solarize, and Vignette Blur — with Wet/Amount, Param, and optional Mixxx QuickEffect Filter modulation.
 - **Always-On-Top Floating Mini-Overlay (`⇧⌘P`):** Floats cleanly right on top of **native macOS Fullscreen Mixxx** with fullscreen-safe in-panel drawers (Transitions, FX, Overlays, MIDI Learn) and resizable Deck 1 / Master / Deck 2 previews, while your audience sees the **borderless fullscreen Program Output (`⌘F`)** on an external display or projector.
 - **Graphics Overlays (`⌘5`):** Transparent PNG Logo Overlay (with Beat Bounce & per-deck/master channel routing), Text & Scrolling Marquee Ticker, Auto **"Now Playing"** lower-third, **Border Fill** (eliminates black bars on 4:3 and vertical videos), and 1-click Overlay Presets.
@@ -86,8 +86,9 @@ MixxxVision/
 ## Documentation & Troubleshooting
 
 - **Live Documentation Site:** https://tombruton87.github.io/MixxxVision/
-- **Installation & IAC Setup Tutorial:** [`docs/setup.html`](docs/setup.html)
-- **Live Performance, Transitions, FX, Overlays & MIDI Learn Guide:** [`docs/guide.html`](docs/guide.html)
+- **Installation & IAC Setup:** [`docs/setup.html`](docs/setup.html)
+- **Step-by-Step DJ Tutorials:** [`docs/tutorials.html`](docs/tutorials.html)
+- **Features, Transitions, FX, Overlays & MIDI Reference:** [`docs/guide.html`](docs/guide.html)
 - **Troubleshooting & Diagnostics FAQ:** [`docs/troubleshooting.html`](docs/troubleshooting.html)
 
 ## License

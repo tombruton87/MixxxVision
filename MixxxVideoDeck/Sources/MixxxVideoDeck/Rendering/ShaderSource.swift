@@ -1,7 +1,7 @@
 import Foundation
 
 /// Runtime-compiled Metal Shading Language (MSL) source for MixxxVision.
-/// Implements 26 MixEmergency-inspired GPU transitions + 11 live Metal Video FX at 60/120fps.
+/// Implements 26 real-time GPU transitions + 11 live Metal Video FX at 60/120fps.
 public enum ShaderSource {
     public static let msl = """
     #include <metal_stdlib>

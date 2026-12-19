@@ -9,7 +9,7 @@ public enum OverlayDrawerMode: Equatable, Sendable {
     case midi
 }
 
-/// MixEmergency-style Always-On-Top Floating Mini-Overlay (`NSPanel`).
+/// Always-On-Top Floating Mini-Overlay (`NSPanel`).
 /// Configured with `.nonactivatingPanel`, `hidesOnDeactivate = false`, and
 /// `[.canJoinAllSpaces, .fullScreenAuxiliary]` so it floats smoothly right on top
 /// of native macOS Fullscreen Mixxx without stealing keyboard focus from Mixxx.

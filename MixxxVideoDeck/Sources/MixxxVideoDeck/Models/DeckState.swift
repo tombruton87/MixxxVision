@@ -23,7 +23,7 @@ public enum ScratchCacheMode: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// 26 MixEmergency-inspired GPU transitions rendered in the Metal compositor + Random auto-picker.
+/// 26 real-time GPU transitions rendered in the Metal compositor + Random auto-picker.
 public enum TransitionType: Int, CaseIterable, Identifiable, Sendable {
     // Blends (0..8 + 25)
     case cut = 25

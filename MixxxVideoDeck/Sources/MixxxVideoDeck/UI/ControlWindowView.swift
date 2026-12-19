@@ -296,7 +296,7 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         } else {
             deck2.loadVideo(url: url, displayTitle: title)
         }
-        // MixEmergency-style Random Transition: pick a fresh transition whenever a new video loads
+        // Random Transition mode: pick a fresh transition whenever a new video loads
         if selectedTransition == .random {
             rollRandomTransition()
         }
