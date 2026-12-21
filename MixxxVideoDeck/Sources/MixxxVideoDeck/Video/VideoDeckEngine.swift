@@ -16,6 +16,7 @@ public struct DeckDisplayMetadata: Sendable {
     public var cachedFrameCount: Int = 0
     public var frameDimensions: String = ""
     public var statusNote: String? = nil
+    public var syncDriftMs: Double? = nil
 }
 
 /// High-performance single-deck video playback & zero-lag scratching engine.
@@ -435,6 +436,7 @@ public final class VideoDeckEngine: @unchecked Sendable {
                     state.lastTargetSeconds = liveSec
                     state.metadata.currentSeconds = liveSec
                     state.metadata.cachedFrameCount = frameCache.count
+                    state.metadata.syncDriftMs = nil
                 }
 
                 if let pb = freshPB {
@@ -497,10 +499,12 @@ public final class VideoDeckEngine: @unchecked Sendable {
         let isScrubbing = !syncState.isPlaying || isReversing || isLargeJump
 
         let clampedTargetSeconds = targetSeconds
+        let measuredDriftMs: Double? = playerTimeSec.isFinite ? (drift * 1000.0) : nil
         stateLock.withLockUnchecked { state in
             state.lastTargetSeconds = clampedTargetSeconds
             state.metadata.currentSeconds = clampedTargetSeconds
             state.metadata.cachedFrameCount = frameCache.count
+            state.metadata.syncDriftMs = measuredDriftMs
         }
 
         // 1. Steady forward MIDI playback -> smooth PLL rate lock

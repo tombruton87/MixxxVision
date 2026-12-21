@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VERSION="${1:-0.3.0}"
+VERSION="${1:-0.4.0}"
 BUILD_DIR="$ROOT_DIR/build"
 APP_BUNDLE="$BUILD_DIR/MixxxVision.app"
 DMG_STAGE="/tmp/MixxxVision-DMG-Stage"
@@ -23,10 +23,13 @@ MixxxVision — Quick Install
 ===========================
 
 1. Drag MixxxVision.app into the Applications folder.
-2. Open Mixxx -> Preferences -> Controllers -> "Open User Mapping Folder",
-   and copy the two files inside "Mixxx-Controller-Bridge" directly into that folder.
-3. Enable the macOS IAC Driver in Audio MIDI Setup (Cmd+2 -> IAC Driver -> Device is online).
-4. Restart Mixxx, enable IAC Driver Bus 1, and load "MixxxVideoBridge (IAC Driver)".
+2. Launch MixxxVision -> click the MIDI dropdown in the top bar ->
+   "Install Mixxx Bridge Files… (1-Click)" (or copy the two files inside
+   "Mixxx-Controller-Bridge" manually into Mixxx's controllers folder).
+3. Click "Open macOS Audio MIDI Setup…" in the same menu -> Cmd+2 ->
+   IAC Driver -> check "Device is online".
+4. Fully quit (Cmd+Q) and reopen Mixxx -> Preferences -> Controllers ->
+   IAC Driver Bus 1 -> Enable -> Load "MixxxVideoBridge (IAC Driver)".
 
 First launch note (unsigned open-source build):
 If macOS says the developer cannot be verified, Right-Click MixxxVision.app -> Open,

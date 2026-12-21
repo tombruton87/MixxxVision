@@ -50,9 +50,11 @@ public struct OverlayConfig: Equatable, Codable, Sendable {
     // Border Fill (blurred aspect-fill behind 4:3 / vertical videos)
     public var borderFillEnabled: Bool = true
 
-    // Image / Logo Overlay
+    // Image / Logo Overlay (+ optional Sponsor/Logo Slideshow Folder Rotation)
     public var logoEnabled: Bool = false
     public var logoImagePath: String? = nil
+    public var logoSlideshowFolderPath: String? = nil
+    public var logoSlideshowIntervalSec: Double = 10.0
     public var logoChannel: OverlayChannel = .master
     public var logoOpacity: Float = 0.92
     public var logoScale: Float = 0.18         // fraction of output height
@@ -138,10 +140,18 @@ public final class OverlayTextureManager: @unchecked Sendable {
     private let device: MTLDevice
     public let transparentTexture: MTLTexture
 
+    private struct SlideTexture {
+        let texture: MTLTexture
+        let aspect: Float
+    }
+
     private struct Storage {
         var logoTexture: MTLTexture?
         var logoAspect: Float = 1.0
         var loadedLogoPath: String?
+
+        var slideshowFolderPath: String?
+        var slideshowSlides: [SlideTexture] = []
 
         var textTexture: MTLTexture?
         var textAspect: Float = 4.0
@@ -276,6 +286,85 @@ public final class OverlayTextureManager: @unchecked Sendable {
         }
 
         return (transparentTexture, 4.0, false, 0.0, 0.0, 0.5, 0.9, 0.08)
+    }
+
+    /// Loads all images in a folder (PNG/JPG/HEIC/TIFF) for smooth Sponsor / Logo Slideshow rotation.
+    public func updateLogoSlideshow(folderPath: String?) {
+        let alreadyLoaded = lock.withLockUnchecked { $0.slideshowFolderPath == folderPath }
+        if alreadyLoaded { return }
+
+        guard let folderPath, !folderPath.isEmpty else {
+            lock.withLockUnchecked { state in
+                state.slideshowFolderPath = nil
+                state.slideshowSlides.removeAll()
+            }
+            return
+        }
+
+        let fm = FileManager.default
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "heic", "tiff", "tif", "webp"]
+        guard let urls = try? fm.contentsOfDirectory(
+            at: URL(fileURLWithPath: folderPath),
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return }
+
+        let imageURLs = urls
+            .filter { imageExts.contains($0.pathExtension.lowercased()) }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .prefix(24) // Keep GPU memory bounded cleanly
+
+        var slides: [SlideTexture] = []
+        for url in imageURLs {
+            guard let nsImg = NSImage(contentsOf: url),
+                  let cgImg = nsImg.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+            let srcW = cgImg.width
+            let srcH = cgImg.height
+            guard srcW > 0, srcH > 0 else { continue }
+            let scale = min(1.0, 1024.0 / Double(max(srcW, srcH)))
+            let dstW = max(1, Int(Double(srcW) * scale))
+            let dstH = max(1, Int(Double(srcH) * scale))
+            if let tex = Self.makePremultipliedBGRATexture(device: device, width: dstW, height: dstH, draw: { ctx in
+                ctx.draw(cgImg, in: CGRect(x: 0, y: 0, width: dstW, height: dstH))
+            }) {
+                slides.append(SlideTexture(texture: tex, aspect: Float(dstW) / Float(dstH)))
+            }
+        }
+
+        lock.withLockUnchecked { state in
+            state.slideshowFolderPath = folderPath
+            state.slideshowSlides = slides
+        }
+        DiagLog.log("Logo Slideshow loaded \(slides.count) image(s) from \(folderPath)")
+    }
+
+    public func slideshowCount() -> Int {
+        lock.withLockUnchecked { $0.slideshowSlides.count }
+    }
+
+    /// Resolves either the rotating Sponsor Slideshow frame (with smooth fade envelope) or single Logo texture.
+    public func resolveLogoRenderState(config: OverlayConfig, now: CFTimeInterval) -> (texture: MTLTexture, aspect: Float, hasLogo: Bool, opacityMultiplier: Float) {
+        let slides = lock.withLockUnchecked { $0.slideshowSlides }
+        if slides.count >= 2 {
+            let interval = max(3.0, config.logoSlideshowIntervalSec)
+            let cyclePos = now.truncatingRemainder(dividingBy: interval * Double(slides.count))
+            let idx = Int(cyclePos / interval) % slides.count
+            let withinSlide = cyclePos - Double(idx) * interval
+            let fadeDur = min(0.75, interval * 0.18)
+            let fadeIn = Float(min(1.0, withinSlide / fadeDur))
+            let fadeOut = Float(min(1.0, max(0.0, (interval - withinSlide) / fadeDur)))
+            let slide = slides[idx]
+            return (slide.texture, slide.aspect, true, fadeIn * fadeOut)
+        } else if let onlySlide = slides.first {
+            return (onlySlide.texture, onlySlide.aspect, true, 1.0)
+        }
+
+        return lock.withLockUnchecked { state in
+            if let tex = state.logoTexture {
+                return (tex, state.logoAspect, true, 1.0)
+            }
+            return (transparentTexture, 1.0, false, 0.0)
+        }
     }
 
     public func currentLogoTexture() -> (MTLTexture, Float, Bool) {

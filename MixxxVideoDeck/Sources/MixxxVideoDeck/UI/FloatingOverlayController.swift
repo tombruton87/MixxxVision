@@ -46,7 +46,7 @@ public final class FloatingOverlayController: NSWindowController {
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) + 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.minSize = NSSize(width: 520, height: 158)
-        panel.maxSize = NSSize(width: 1320, height: 620)
+        panel.maxSize = NSSize(width: 1320, height: 720)
         panel.isReleasedWhenClosed = false
 
         if let mainFrame = NSScreen.main?.visibleFrame {
@@ -101,9 +101,9 @@ public final class FloatingOverlayController: NSWindowController {
         let extraHeight: CGFloat
         switch drawer {
         case .none: extraHeight = 0
-        case .fx: extraHeight = 148
+        case .fx: extraHeight = 166
         case .transitions: extraHeight = 206
-        case .graphics: extraHeight = 330
+        case .graphics: extraHeight = 410
         case .midi: extraHeight = 230
         }
 
@@ -227,7 +227,8 @@ private struct FloatingOverlayView: View {
                         controller.toggleOverlayDrawer(.fx)
                     } label: {
                         HStack(spacing: 3) {
-                            Text("FX: \(controller.fxMode.label)")
+                            let prefix = controller.linkDeckFX ? "FX" : (controller.selectedFXEditDeck == 2 ? "D2" : "D1")
+                            Text("\(prefix): \(controller.activeEditFXMode.label)")
                                 .font(.system(size: 10, weight: .semibold))
                                 .lineLimit(1)
                             Image(systemName: controller.overlayDrawer == .fx ? "chevron.up" : "chevron.down")
@@ -236,7 +237,7 @@ private struct FloatingOverlayView: View {
                         .frame(minWidth: 80, maxWidth: 112)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(controller.fxMode != .off || controller.overlayDrawer == .fx ? .cyan.opacity(0.75) : Color.white.opacity(0.16))
+                    .tint((controller.fxMode != .off || controller.deck2FXMode != .off || controller.overlayDrawer == .fx) ? .cyan.opacity(0.75) : Color.white.opacity(0.16))
                     .controlSize(.mini)
 
                     Button {
@@ -360,42 +361,75 @@ private struct FloatingOverlayView: View {
 
     private var fxDrawerView: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                // Per-Deck FX Scope: Link / D1 / D2
+                HStack(spacing: 2) {
+                    Button("Link") { controller.linkDeckFX = true }
+                        .buttonStyle(.borderedProminent)
+                        .tint(controller.linkDeckFX ? .purple : Color.white.opacity(0.12))
+                        .controlSize(.mini)
+                    Button("D1") {
+                        controller.linkDeckFX = false
+                        controller.selectedFXEditDeck = 1
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 1) ? .cyan : Color.white.opacity(0.12))
+                    .controlSize(.mini)
+                    Button("D2") {
+                        controller.linkDeckFX = false
+                        controller.selectedFXEditDeck = 2
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 2) ? .orange : Color.white.opacity(0.12))
+                    .controlSize(.mini)
+                }
+
                 // FX Amount (Wet)
                 HStack(spacing: 4) {
-                    Text("Wet \(Int(controller.fxAmount * 100))%")
+                    Text("Wet \(Int(controller.activeEditFXAmount * 100))%")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(.cyan)
-                        .frame(width: 54, alignment: .leading)
+                        .foregroundStyle(controller.isEditingDeck2FX ? .orange : .cyan)
+                        .frame(width: 50, alignment: .leading)
                     Slider(value: Binding(
-                        get: { Double(controller.fxAmount) },
-                        set: { controller.fxAmount = Float($0) }
+                        get: { Double(controller.activeEditFXAmount) },
+                        set: { controller.activeEditFXAmount = Float($0) }
                     ), in: 0.0...1.0)
-                    .frame(width: 96)
+                    .frame(width: 78)
                     .controlSize(.mini)
-                    .tint(.cyan)
+                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
 
                 // FX Param
                 HStack(spacing: 4) {
-                    Text("\(controller.fxMode.paramLabel) \(Int(controller.fxParam * 100))%")
+                    Text("\(controller.activeEditFXMode.paramLabel) \(Int(controller.activeEditFXParam * 100))%")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
-                        .frame(minWidth: 68, alignment: .leading)
+                        .frame(minWidth: 62, alignment: .leading)
                     Slider(value: Binding(
-                        get: { Double(controller.fxParam) },
-                        set: { controller.fxParam = Float($0) }
+                        get: { Double(controller.activeEditFXParam) },
+                        set: { controller.activeEditFXParam = Float($0) }
                     ), in: 0.0...1.0)
-                    .frame(width: 96)
+                    .frame(width: 78)
                     .controlSize(.mini)
-                    .tint(.cyan)
+                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
+
+                // EQ -> Video Reactivity toggle
+                Button {
+                    controller.eqReactiveEnabled.toggle()
+                } label: {
+                    Text(controller.eqReactiveEnabled ? "EQ: ON" : "EQ: OFF")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(controller.eqReactiveEnabled ? .pink : Color.white.opacity(0.14))
+                .controlSize(.mini)
 
                 // Mixxx Filter Knob -> FX Link toggle
                 Button {
                     controller.linkFilterToFX.toggle()
                 } label: {
-                    Text(controller.linkFilterToFX ? "Filter→FX: ON" : "Filter→FX: OFF")
+                    Text(controller.linkFilterToFX ? "Filter: ON" : "Filter: OFF")
                         .font(.system(size: 9, weight: .semibold))
                 }
                 .buttonStyle(.borderedProminent)
@@ -418,15 +452,15 @@ private struct FloatingOverlayView: View {
             LazyVGrid(columns: columns, spacing: 5) {
                 ForEach(VideoFXMode.allCases) { fx in
                     Button {
-                        controller.fxMode = fx
+                        controller.activeEditFXMode = fx
                     } label: {
                         Text(fx.label)
-                            .font(.system(size: 10, weight: controller.fxMode == fx ? .bold : .medium))
+                            .font(.system(size: 10, weight: controller.activeEditFXMode == fx ? .bold : .medium))
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(controller.fxMode == fx ? .cyan : Color.white.opacity(0.12))
+                    .tint(controller.activeEditFXMode == fx ? (controller.isEditingDeck2FX ? .orange : .cyan) : Color.white.opacity(0.12))
                     .controlSize(.mini)
                 }
             }

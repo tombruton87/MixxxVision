@@ -1,7 +1,8 @@
 import Foundation
 
 /// Runtime-compiled Metal Shading Language (MSL) source for MixxxVision.
-/// Implements 26 real-time GPU transitions + 11 live Metal Video FX at 60/120fps.
+/// Implements 26 real-time GPU transitions, 11 per-deck live Metal Video FX,
+/// Mixxx 3-band EQ reactivity, Ambient VJ Loops, Live Camera PiP, and Graphics Overlays at 60/120fps.
 public enum ShaderSource {
     public static let msl = """
     #include <metal_stdlib>
@@ -12,7 +13,7 @@ public enum ShaderSource {
         float2 uv;
     };
 
-    // Exact 96-byte layout (24 x 4 bytes) matching Swift CompositorUniforms.
+    // Exact 128-byte layout (32 x 4 bytes) matching Swift CompositorUniforms.
     struct CompositorUniforms {
         float crossfader;        // -1.0 (Deck 1) .. +1.0 (Deck 2)
         float deck1Gain;         // 0.0 .. 1.0
@@ -20,32 +21,42 @@ public enum ShaderSource {
         int   transitionType;    // 0 .. 25
 
         float transitionParam;   // 0.0 .. 1.0
-        int   fxMode;            // 0 .. 11
         int   viewMode;          // 0 = Master, 1 = Deck 1 Only, 2 = Deck 2 Only
-        float deck1Filter;       // 0.0 .. 1.0 (0.5 = neutral)
-
-        float deck2Filter;       // 0.0 .. 1.0 (0.5 = neutral)
-        float deck1BeatDecay;    // 0.0 .. 1.0
-        float deck2BeatDecay;    // 0.0 .. 1.0
         float timeSeconds;
-
         float outputAspect;      // viewport width / height
+
         float deck1Aspect;       // texture1 width / height
         float deck2Aspect;       // texture2 width / height
         int   deck1HasVideo;     // 0 or 1
-
         int   deck2HasVideo;     // 0 or 1
-        int   linkChannelFaders; // 0 = Crossfader only, 1 = Channel faders linked
-        float fxAmount;          // 0.0 .. 1.0 Wet / Intensity
-        float fxParam;           // 0.0 .. 1.0 Secondary FX Parameter
 
+        int   linkChannelFaders; // 0 = Crossfader only, 1 = Channel faders linked
         int   linkFilterToFX;    // 0 = Manual FX Amount only, 1 = Mixxx Filter modulates FX
+        int   eqReactiveEnabled; // 0 = Off, 1 = Mixxx Low/Mid/High EQ drives deck visuals
+        int   deck1FXMode;       // 0 .. 11
+
+        float deck1FXAmount;     // 0.0 .. 1.0
+        float deck1FXParam;      // 0.0 .. 1.0
+        int   deck2FXMode;       // 0 .. 11
+        float deck2FXAmount;     // 0.0 .. 1.0
+
+        float deck2FXParam;      // 0.0 .. 1.0
+        float deck1Filter;       // 0.0 .. 1.0 (0.5 = neutral)
+        float deck2Filter;       // 0.0 .. 1.0 (0.5 = neutral)
+        float deck1BeatDecay;    // 0.0 .. 1.0
+
+        float deck2BeatDecay;    // 0.0 .. 1.0
+        float deck1EQLow;        // 0.0 .. 1.0 (0.5 = neutral)
+        float deck1EQMid;        // 0.0 .. 1.0 (0.5 = neutral)
+        float deck1EQHigh;       // 0.0 .. 1.0 (0.5 = neutral)
+
+        float deck2EQLow;        // 0.0 .. 1.0 (0.5 = neutral)
+        float deck2EQMid;        // 0.0 .. 1.0 (0.5 = neutral)
+        float deck2EQHigh;       // 0.0 .. 1.0 (0.5 = neutral)
         int   pad0;
-        int   pad1;
-        int   pad2;
     };
 
-    // Exact 112-byte layout (28 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
+    // Exact 128-byte layout (32 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
     struct OverlayUniforms {
         int   borderFillEnabled; // 0 or 1
         int   logoEnabled;       // 0 or 1
@@ -80,7 +91,12 @@ public enum ShaderSource {
         float cameraPosX;        // PiP center X (0..1)
         float cameraPosY;        // PiP center Y (0..1)
         float cameraAspect;      // camera width / height
-        int   pad0;
+        int   vjLoopHasVideo;    // 0 or 1
+
+        int   vjLoopMode;        // 0 = Off, 1 = Audio Fallback, 2 = Override Mix
+        float vjLoopAspect;      // VJ loop width / height
+        float vjLoopOpacity;     // 0.0 .. 1.0
+        int   pad1;
     };
 
     vertex VertexOut fullscreenVertex(uint vertexID [[vertex_id]]) {
@@ -202,6 +218,43 @@ public enum ShaderSource {
         return clamp(p - 1.0, 0.0, 1.0);
     }
 
+    static float3 applyEQReactivity(
+        float3 col,
+        float eqLow,
+        float eqMid,
+        float eqHigh,
+        float beatDecay
+    ) {
+        float lowDelta  = (eqLow  - 0.5) * 2.0; // -1..+1
+        float midDelta  = (eqMid  - 0.5) * 2.0; // -1..+1
+        float highDelta = (eqHigh - 0.5) * 2.0; // -1..+1
+
+        // Mid EQ drives color saturation (kill = moody monochrome, boost = vivid)
+        float luma = dot(col, float3(0.299, 0.587, 0.114));
+        float sat = clamp(1.0 + midDelta * 0.85, 0.05, 1.85);
+        col = mix(float3(luma), col, sat);
+
+        // Low EQ drives warm sub glow & bass kill coolness
+        if (lowDelta > 0.01) {
+            float bassPunch = lowDelta * (0.14 + beatDecay * 0.22);
+            col += col * float3(0.32, 0.08, 0.02) * bassPunch + float3(0.06, 0.015, 0.0) * bassPunch;
+        } else if (lowDelta < -0.01) {
+            float cut = -lowDelta;
+            col = mix(col, col * float3(0.76, 0.90, 1.08), cut * 0.55);
+        }
+
+        // High EQ drives highlight sparkle / crisp contrast (kill = dark muffled haze)
+        if (highDelta > 0.01) {
+            float hi = highDelta;
+            col = (col - 0.5) * (1.0 + hi * 0.35) + 0.5 + float3(0.05, 0.06, 0.08) * hi;
+        } else if (highDelta < -0.01) {
+            float cut = -highDelta;
+            col *= (1.0 - cut * 0.32);
+        }
+
+        return clamp(col, 0.0, 1.0);
+    }
+
     static float3 sampleFallbackVisualizer(
         int mode,
         float2 uv,
@@ -277,7 +330,6 @@ public enum ShaderSource {
         float op = clamp(ov.cameraOpacity, 0.0, 1.0);
         if (ov.cameraFullScreen != 0) {
             float2 fillUV = aspectFillUV(uv, ov.cameraAspect, outputAspect);
-            // Mirror horizontally for natural booth/crowd cam orientation
             fillUV.x = 1.0 - fillUV.x;
             float3 camCol = camTex.sample(s, clamp(fillUV, 0.0, 1.0)).rgb;
             return mix(baseColor, camCol, op);
@@ -291,7 +343,6 @@ public enum ShaderSource {
             return baseColor;
         }
 
-        // Soft rounded corners + subtle white rim border
         float2 q = abs(localUV - 0.5) - float2(0.46, 0.44);
         float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
         if (sdf > 0.04) {
@@ -304,40 +355,19 @@ public enum ShaderSource {
         return mix(baseColor, framed, op);
     }
 
-    static float3 sampleDeckWithFX(
+    static float3 applyDeckFXToTexture(
         texture2d<float> tex,
         sampler s,
-        float2 uv,
+        float2 mappedUV,
         float texAspect,
-        float viewAspect,
-        int hasVideo,
         int fxMode,
         float fxAmount,
         float fxParam,
         int linkFilterToFX,
         float filterKnob,
         float beatDecay,
-        float timeSeconds,
-        int borderFillEnabled,
-        int visualizerMode,
-        int visActive,
-        float deckHueOffset
+        float timeSeconds
     ) {
-        if (hasVideo == 0) {
-            if (visualizerMode != 0 && visActive != 0) {
-                return sampleFallbackVisualizer(visualizerMode, uv, viewAspect, beatDecay, filterKnob, timeSeconds, deckHueOffset);
-            }
-            return float3(0.0);
-        }
-
-        float2 mappedUV = aspectFitUV(uv, texAspect, viewAspect);
-        if (mappedUV.x < 0.0 || mappedUV.x > 1.0 || mappedUV.y < 0.0 || mappedUV.y > 1.0) {
-            if (borderFillEnabled != 0) {
-                return sampleBorderFill(tex, s, uv, texAspect, viewAspect);
-            }
-            return float3(0.0);
-        }
-
         if (fxMode == 0) {
             return tex.sample(s, mappedUV).rgb;
         }
@@ -369,7 +399,7 @@ public enum ShaderSource {
             tinted += tinted * beatDecay * 0.15;
             return mix(dry, clamp(tinted, 0.0, 1.0), wet);
         }
-        case 2: { // RGB Split (Chromatic aberration with controllable angle & spread)
+        case 2: { // RGB Split
             float angle = fp * 3.14159265;
             float dist = (0.005 + wet * 0.038) + (beatDecay * 0.008 * wet);
             float2 off = float2(cos(angle), sin(angle)) * dist;
@@ -396,7 +426,7 @@ public enum ShaderSource {
             float3 kCol = tex.sample(s, clamp(kUV, 0.0, 1.0)).rgb;
             return mix(dry, kCol, wet);
         }
-        case 5: { // Mirror (Horizontal split < 0.5, 4-Quadrant >= 0.5)
+        case 5: { // Mirror
             float2 mUV = mappedUV;
             mUV.x = abs(mUV.x - 0.5) + 0.5;
             if (fp >= 0.5) {
@@ -405,7 +435,7 @@ public enum ShaderSource {
             float3 mCol = tex.sample(s, clamp(mUV, 0.0, 1.0)).rgb;
             return mix(dry, mCol, wet);
         }
-        case 6: { // Strobe Flash (Rhythmic flash/black strobe)
+        case 6: { // Strobe Flash
             float hz = 2.0 + fp * 18.0;
             float pulse = step(0.5, fract(timeSeconds * hz));
             float3 strobed = mix(dry * 0.12, min(float3(1.0), dry * 1.45 + 0.15), pulse);
@@ -435,7 +465,7 @@ public enum ShaderSource {
             float scan = 1.0 - (0.22 * wet * (0.5 + 0.5 * sin(mappedUV.y * 420.0 + timeSeconds * 20.0)));
             return float3(r, g, b) * scan;
         }
-        case 9: { // Neon Edges (Sobel-style edge highlight tinted by hue)
+        case 9: { // Neon Edges
             float2 px = float2(0.0022, 0.0022 * texAspect);
             float3 cL = tex.sample(s, clamp(mappedUV - float2(px.x, 0.0), 0.0, 1.0)).rgb;
             float3 cR = tex.sample(s, clamp(mappedUV + float2(px.x, 0.0), 0.0, 1.0)).rgb;
@@ -470,12 +500,98 @@ public enum ShaderSource {
         }
     }
 
-    static float3 sampleD1(texture2d<float> tex, texture2d<float> logoTex, sampler s, float2 uv, constant CompositorUniforms& u, constant OverlayUniforms& ov) {
+    static float3 sampleDeckWithFX(
+        texture2d<float> tex,
+        texture2d<float> vjLoopTex,
+        sampler s,
+        float2 uv,
+        float texAspect,
+        float viewAspect,
+        int hasVideo,
+        int fxMode,
+        float fxAmount,
+        float fxParam,
+        int linkFilterToFX,
+        int eqReactiveEnabled,
+        float filterKnob,
+        float beatDecay,
+        float eqLow,
+        float eqMid,
+        float eqHigh,
+        float timeSeconds,
+        constant OverlayUniforms& ov,
+        int visActive,
+        float deckHueOffset
+    ) {
+        // Optional subtle Bass EQ punch zoom when EQ Reactivity is enabled
+        float2 workUV = uv;
+        if (eqReactiveEnabled != 0 && eqLow > 0.52) {
+            float bassBoost = (eqLow - 0.5) * 2.0;
+            float zoom = 1.0 + bassBoost * 0.075 * (0.35 + beatDecay * 0.65);
+            workUV = (uv - 0.5) / zoom + 0.5;
+        }
+
+        if (hasVideo == 0) {
+            if (visActive != 0) {
+                // Priority 1: Ambient VJ Loop in Audio Fallback mode
+                if (ov.vjLoopMode == 1 && ov.vjLoopHasVideo != 0 && ov.vjLoopOpacity > 0.001) {
+                    float2 fillUV = clamp(aspectFillUV(workUV, ov.vjLoopAspect, viewAspect), 0.0, 1.0);
+                    float3 vjCol = applyDeckFXToTexture(
+                        vjLoopTex, s, fillUV, ov.vjLoopAspect,
+                        fxMode, fxAmount, fxParam, linkFilterToFX,
+                        filterKnob, beatDecay, timeSeconds
+                    );
+                    if (eqReactiveEnabled != 0) {
+                        vjCol = applyEQReactivity(vjCol, eqLow, eqMid, eqHigh, beatDecay);
+                    }
+                    return vjCol * clamp(ov.vjLoopOpacity, 0.0, 1.0);
+                }
+                // Priority 2: Built-in GPU Fallback Visualizer
+                if (ov.visualizerMode != 0) {
+                    float3 visCol = sampleFallbackVisualizer(ov.visualizerMode, workUV, viewAspect, beatDecay, filterKnob, timeSeconds, deckHueOffset);
+                    if (eqReactiveEnabled != 0) {
+                        visCol = applyEQReactivity(visCol, eqLow, eqMid, eqHigh, beatDecay);
+                    }
+                    return visCol;
+                }
+            }
+            return float3(0.0);
+        }
+
+        float2 mappedUV = aspectFitUV(workUV, texAspect, viewAspect);
+        if (mappedUV.x < 0.0 || mappedUV.x > 1.0 || mappedUV.y < 0.0 || mappedUV.y > 1.0) {
+            if (ov.borderFillEnabled != 0) {
+                return sampleBorderFill(tex, s, workUV, texAspect, viewAspect);
+            }
+            return float3(0.0);
+        }
+
+        float3 col = applyDeckFXToTexture(
+            tex, s, mappedUV, texAspect,
+            fxMode, fxAmount, fxParam, linkFilterToFX,
+            filterKnob, beatDecay, timeSeconds
+        );
+
+        if (eqReactiveEnabled != 0) {
+            col = applyEQReactivity(col, eqLow, eqMid, eqHigh, beatDecay);
+        }
+        return col;
+    }
+
+    static float3 sampleD1(
+        texture2d<float> tex,
+        texture2d<float> logoTex,
+        texture2d<float> vjLoopTex,
+        sampler s,
+        float2 uv,
+        constant CompositorUniforms& u,
+        constant OverlayUniforms& ov
+    ) {
         float3 col = sampleDeckWithFX(
-            tex, s, uv, u.deck1Aspect, u.outputAspect, u.deck1HasVideo,
-            u.fxMode, u.fxAmount, u.fxParam, u.linkFilterToFX,
-            u.deck1Filter, u.deck1BeatDecay, u.timeSeconds, ov.borderFillEnabled,
-            ov.visualizerMode, ov.deck1VisActive, 0.0
+            tex, vjLoopTex, s, uv, u.deck1Aspect, u.outputAspect, u.deck1HasVideo,
+            u.deck1FXMode, u.deck1FXAmount, u.deck1FXParam, u.linkFilterToFX, u.eqReactiveEnabled,
+            u.deck1Filter, u.deck1BeatDecay, u.deck1EQLow, u.deck1EQMid, u.deck1EQHigh,
+            u.timeSeconds, ov, ov.deck1VisActive, 0.0
         );
         if (ov.logoChannel == 1) {
             col = compositeLogo(col, logoTex, s, uv, u.outputAspect, u.deck1BeatDecay, ov);
@@ -483,12 +599,20 @@ public enum ShaderSource {
         return col;
     }
 
-    static float3 sampleD2(texture2d<float> tex, texture2d<float> logoTex, sampler s, float2 uv, constant CompositorUniforms& u, constant OverlayUniforms& ov) {
+    static float3 sampleD2(
+        texture2d<float> tex,
+        texture2d<float> logoTex,
+        texture2d<float> vjLoopTex,
+        sampler s,
+        float2 uv,
+        constant CompositorUniforms& u,
+        constant OverlayUniforms& ov
+    ) {
         float3 col = sampleDeckWithFX(
-            tex, s, uv, u.deck2Aspect, u.outputAspect, u.deck2HasVideo,
-            u.fxMode, u.fxAmount, u.fxParam, u.linkFilterToFX,
-            u.deck2Filter, u.deck2BeatDecay, u.timeSeconds, ov.borderFillEnabled,
-            ov.visualizerMode, ov.deck2VisActive, 0.35
+            tex, vjLoopTex, s, uv, u.deck2Aspect, u.outputAspect, u.deck2HasVideo,
+            u.deck2FXMode, u.deck2FXAmount, u.deck2FXParam, u.linkFilterToFX, u.eqReactiveEnabled,
+            u.deck2Filter, u.deck2BeatDecay, u.deck2EQLow, u.deck2EQMid, u.deck2EQHigh,
+            u.timeSeconds, ov, ov.deck2VisActive, 0.35
         );
         if (ov.logoChannel == 2) {
             col = compositeLogo(col, logoTex, s, uv, u.outputAspect, u.deck2BeatDecay, ov);
@@ -496,33 +620,51 @@ public enum ShaderSource {
         return col;
     }
 
-    static float3 blurSampleD1(texture2d<float> tex, texture2d<float> logoTex, sampler s, float2 uv, float radius, constant CompositorUniforms& u, constant OverlayUniforms& ov) {
-        if (radius <= 0.0005) return sampleD1(tex, logoTex, s, uv, u, ov);
-        float3 acc = sampleD1(tex, logoTex, s, uv, u, ov) * 0.24;
-        acc += sampleD1(tex, logoTex, s, uv + float2( radius, 0.0), u, ov) * 0.12;
-        acc += sampleD1(tex, logoTex, s, uv + float2(-radius, 0.0), u, ov) * 0.12;
-        acc += sampleD1(tex, logoTex, s, uv + float2(0.0,  radius), u, ov) * 0.12;
-        acc += sampleD1(tex, logoTex, s, uv + float2(0.0, -radius), u, ov) * 0.12;
+    static float3 blurSampleD1(
+        texture2d<float> tex,
+        texture2d<float> logoTex,
+        texture2d<float> vjLoopTex,
+        sampler s,
+        float2 uv,
+        float radius,
+        constant CompositorUniforms& u,
+        constant OverlayUniforms& ov
+    ) {
+        if (radius <= 0.0005) return sampleD1(tex, logoTex, vjLoopTex, s, uv, u, ov);
+        float3 acc = sampleD1(tex, logoTex, vjLoopTex, s, uv, u, ov) * 0.24;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2( radius, 0.0), u, ov) * 0.12;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2(-radius, 0.0), u, ov) * 0.12;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2(0.0,  radius), u, ov) * 0.12;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2(0.0, -radius), u, ov) * 0.12;
         float d = radius * 0.707;
-        acc += sampleD1(tex, logoTex, s, uv + float2( d,  d), u, ov) * 0.07;
-        acc += sampleD1(tex, logoTex, s, uv + float2(-d,  d), u, ov) * 0.07;
-        acc += sampleD1(tex, logoTex, s, uv + float2( d, -d), u, ov) * 0.07;
-        acc += sampleD1(tex, logoTex, s, uv + float2(-d, -d), u, ov) * 0.07;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2( d,  d), u, ov) * 0.07;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2(-d,  d), u, ov) * 0.07;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2( d, -d), u, ov) * 0.07;
+        acc += sampleD1(tex, logoTex, vjLoopTex, s, uv + float2(-d, -d), u, ov) * 0.07;
         return acc;
     }
 
-    static float3 blurSampleD2(texture2d<float> tex, texture2d<float> logoTex, sampler s, float2 uv, float radius, constant CompositorUniforms& u, constant OverlayUniforms& ov) {
-        if (radius <= 0.0005) return sampleD2(tex, logoTex, s, uv, u, ov);
-        float3 acc = sampleD2(tex, logoTex, s, uv, u, ov) * 0.24;
-        acc += sampleD2(tex, logoTex, s, uv + float2( radius, 0.0), u, ov) * 0.12;
-        acc += sampleD2(tex, logoTex, s, uv + float2(-radius, 0.0), u, ov) * 0.12;
-        acc += sampleD2(tex, logoTex, s, uv + float2(0.0,  radius), u, ov) * 0.12;
-        acc += sampleD2(tex, logoTex, s, uv + float2(0.0, -radius), u, ov) * 0.12;
+    static float3 blurSampleD2(
+        texture2d<float> tex,
+        texture2d<float> logoTex,
+        texture2d<float> vjLoopTex,
+        sampler s,
+        float2 uv,
+        float radius,
+        constant CompositorUniforms& u,
+        constant OverlayUniforms& ov
+    ) {
+        if (radius <= 0.0005) return sampleD2(tex, logoTex, vjLoopTex, s, uv, u, ov);
+        float3 acc = sampleD2(tex, logoTex, vjLoopTex, s, uv, u, ov) * 0.24;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2( radius, 0.0), u, ov) * 0.12;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2(-radius, 0.0), u, ov) * 0.12;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2(0.0,  radius), u, ov) * 0.12;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2(0.0, -radius), u, ov) * 0.12;
         float d = radius * 0.707;
-        acc += sampleD2(tex, logoTex, s, uv + float2( d,  d), u, ov) * 0.07;
-        acc += sampleD2(tex, logoTex, s, uv + float2(-d,  d), u, ov) * 0.07;
-        acc += sampleD2(tex, logoTex, s, uv + float2( d, -d), u, ov) * 0.07;
-        acc += sampleD2(tex, logoTex, s, uv + float2(-d, -d), u, ov) * 0.07;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2( d,  d), u, ov) * 0.07;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2(-d,  d), u, ov) * 0.07;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2( d, -d), u, ov) * 0.07;
+        acc += sampleD2(tex, logoTex, vjLoopTex, s, uv + float2(-d, -d), u, ov) * 0.07;
         return acc;
     }
 
@@ -542,6 +684,7 @@ public enum ShaderSource {
         texture2d<float> logoTex [[texture(2)]],
         texture2d<float> textTex [[texture(3)]],
         texture2d<float> cameraTex [[texture(4)]],
+        texture2d<float> vjLoopTex [[texture(5)]],
         constant CompositorUniforms& u [[buffer(0)]],
         constant OverlayUniforms& ov [[buffer(1)]]
     ) {
@@ -553,11 +696,11 @@ public enum ShaderSource {
 
         // Single-deck preview monitors
         if (u.viewMode == 1) {
-            return float4(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), 1.0);
+            return float4(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), 1.0);
         }
 
         if (u.viewMode == 2) {
-            return float4(sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), 1.0);
+            return float4(sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), 1.0);
         }
 
         float xfT = clamp((u.crossfader + 1.0) * 0.5, 0.0, 1.0);
@@ -583,9 +726,9 @@ public enum ShaderSource {
 
         if (masterDim > 0.0005) {
             if (t <= 0.0005) {
-                outColor = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov) * masterDim;
+                outColor = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * masterDim;
             } else if (t >= 0.9995) {
-                outColor = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov) * masterDim;
+                outColor = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * masterDim;
             } else {
                 float midPeak = sin(t * 3.14159265);
 
@@ -593,31 +736,31 @@ public enum ShaderSource {
                 case 25: { // Hard Cut
                     float cutPoint = mix(0.08, 0.92, p);
                     outColor = (t < cutPoint)
-                        ? sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov)
-                        : sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                        ? sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov)
+                        : sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     break;
                 }
                 case 0: { // Dissolve
                     float s = smoothstep(0.0, 1.0, t);
                     float blend = mix(t, smoothstep(0.0, 1.0, s), p);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), blend);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), blend);
                     break;
                 }
                 case 1: { // Additive
                     float boost = 1.0 + p * 1.2;
                     float w1 = clamp((1.0 - t) * boost, 0.0, 1.0);
                     float w2 = clamp(t * boost, 0.0, 1.0);
-                    outColor = clamp(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov) * w1 + sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov) * w2, 0.0, 1.0);
+                    outColor = clamp(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * w1 + sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * w2, 0.0, 1.0);
                     break;
                 }
                 case 2: { // Fade To Black
                     float hold = 0.02 + p * 0.18;
                     if (t < 0.5) {
                         float a = clamp(1.0 - t / max(0.01, 0.5 - hold), 0.0, 1.0);
-                        outColor = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov) * a;
+                        outColor = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * a;
                     } else {
                         float a = clamp((t - (0.5 + hold)) / max(0.01, 0.5 - hold), 0.0, 1.0);
-                        outColor = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov) * a;
+                        outColor = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov) * a;
                     }
                     break;
                 }
@@ -625,44 +768,44 @@ public enum ShaderSource {
                     float hold = 0.02 + p * 0.16;
                     if (t < 0.5) {
                         float a = clamp(t / max(0.01, 0.5 - hold), 0.0, 1.0);
-                        outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), float3(1.0), a);
+                        outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), float3(1.0), a);
                     } else {
                         float a = clamp((t - (0.5 + hold)) / max(0.01, 0.5 - hold), 0.0, 1.0);
-                        outColor = mix(float3(1.0), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), a);
+                        outColor = mix(float3(1.0), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), a);
                     }
                     break;
                 }
                 case 4: { // Difference
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     float3 diff = abs(c1 - c2);
                     outColor = mix(mix(c1, c2, t), diff, midPeak * (0.45 + 0.55 * p));
                     break;
                 }
                 case 5: { // Multiply
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     float3 mult = c1 * c2;
                     outColor = mix(mix(c1, c2, t), mult, midPeak * (0.4 + 0.6 * p));
                     break;
                 }
                 case 6: { // Maximum (Lighten)
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     float3 mx = max(c1, c2);
                     outColor = mix(mix(c1, c2, t), mx, midPeak * (0.5 + 0.5 * p));
                     break;
                 }
                 case 7: { // Minimum (Darken)
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     float3 mn = min(c1, c2);
                     outColor = mix(mix(c1, c2, t), mn, midPeak * (0.5 + 0.5 * p));
                     break;
                 }
                 case 8: { // Luma Wipe
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     float luma = dot(c2, float3(0.299, 0.587, 0.114));
                     float soft = 0.02 + p * 0.25;
                     float thresh = mix(1.0 + soft, -soft, t);
@@ -674,14 +817,14 @@ public enum ShaderSource {
                     float feather = 0.002 + p * 0.12;
                     float edge = mix(1.0 + feather, -feather, t);
                     float mask = smoothstep(edge - feather, edge + feather, in.uv.x);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 10: { // Vertical Wipe
                     float feather = 0.002 + p * 0.12;
                     float edge = mix(1.0 + feather, -feather, t);
                     float mask = smoothstep(edge - feather, edge + feather, in.uv.y);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 11: { // Diagonal Wipe
@@ -689,7 +832,7 @@ public enum ShaderSource {
                     float diag = (in.uv.x + in.uv.y) * 0.5;
                     float edge = mix(1.0 + feather, -feather, t);
                     float mask = smoothstep(edge - feather, edge + feather, diag);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 12: { // Iris Circle
@@ -700,7 +843,7 @@ public enum ShaderSource {
                     float feather = 0.005 + p * 0.14;
                     float radius = mix(-feather, 1.0 + feather, t);
                     float mask = 1.0 - smoothstep(radius - feather, radius + feather, dist);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 13: { // Barn Doors Split
@@ -708,7 +851,7 @@ public enum ShaderSource {
                     float distFromCenter = abs(in.uv.x - 0.5) * 2.0;
                     float edge = mix(-feather, 1.0 + feather, t);
                     float mask = 1.0 - smoothstep(edge - feather, edge + feather, distFromCenter);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 14: { // Push Slide
@@ -716,10 +859,10 @@ public enum ShaderSource {
                     float split = 1.0 - eased;
                     if (in.uv.x < split) {
                         float2 uv1 = float2(in.uv.x + eased, in.uv.y);
-                        outColor = sampleD1(deck1Tex, logoTex, linearSampler, uv1, u, ov);
+                        outColor = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, uv1, u, ov);
                     } else {
                         float2 uv2 = float2(in.uv.x - split, in.uv.y);
-                        outColor = sampleD2(deck2Tex, logoTex, linearSampler, uv2, u, ov);
+                        outColor = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, uv2, u, ov);
                     }
                     break;
                 }
@@ -733,7 +876,7 @@ public enum ShaderSource {
                     float2 d = abs(f - 0.5) * 2.0;
                     float tileDist = max(d.x, d.y);
                     float mask = step(tileDist, localT);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 16: { // Venetian Blinds
@@ -742,7 +885,7 @@ public enum ShaderSource {
                     float feather = 0.02;
                     float edge = mix(1.0 + feather, -feather, t);
                     float mask = smoothstep(edge - feather, edge + feather, slatCoord);
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), mask);
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), mask);
                     break;
                 }
                 case 17: { // 3D Cube Rotation
@@ -753,13 +896,13 @@ public enum ShaderSource {
                         float2 uv1 = projectCubeFace(in.uv, 0.0, splitX, sin(angle) * 0.6, 0.0, persp);
                         if (uv1.y >= 0.0 && uv1.y <= 1.0) {
                             float shade = mix(1.0, 0.55, t * (1.0 - uv1.x));
-                            outColor = sampleD1(deck1Tex, logoTex, linearSampler, uv1, u, ov) * shade;
+                            outColor = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, uv1, u, ov) * shade;
                         }
                     } else {
                         float2 uv2 = projectCubeFace(in.uv, splitX, 1.0, 0.0, cos(angle) * 0.6, persp);
                         if (uv2.y >= 0.0 && uv2.y <= 1.0) {
                             float shade = mix(0.55, 1.0, t + (1.0 - t) * (1.0 - uv2.x));
-                            outColor = sampleD2(deck2Tex, logoTex, linearSampler, uv2, u, ov) * shade;
+                            outColor = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, uv2, u, ov) * shade;
                         }
                     }
                     break;
@@ -776,9 +919,9 @@ public enum ShaderSource {
                         if (mappedY >= 0.0 && mappedY <= 1.0) {
                             float shade = 0.45 + 0.55 * widthScale;
                             if (t < 0.5) {
-                                outColor = sampleD1(deck1Tex, logoTex, linearSampler, float2(centeredX + 0.5, mappedY), u, ov) * shade;
+                                outColor = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, float2(centeredX + 0.5, mappedY), u, ov) * shade;
                             } else {
-                                outColor = sampleD2(deck2Tex, logoTex, linearSampler, float2(0.5 - centeredX, mappedY), u, ov) * shade;
+                                outColor = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, float2(0.5 - centeredX, mappedY), u, ov) * shade;
                             }
                         }
                     }
@@ -790,9 +933,9 @@ public enum ShaderSource {
                     float z2 = 1.0 + (1.0 - t) * (strength * 0.55);
                     float2 uv1 = (in.uv - 0.5) / z1 + 0.5;
                     float2 uv2 = (in.uv - 0.5) * z2 + 0.5;
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, uv1, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, uv1, u, ov);
                     float3 c2 = (uv2.x >= 0.0 && uv2.x <= 1.0 && uv2.y >= 0.0 && uv2.y <= 1.0)
-                        ? sampleD2(deck2Tex, logoTex, linearSampler, uv2, u, ov) : float3(0.0);
+                        ? sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, uv2, u, ov) : float3(0.0);
                     outColor = mix(c1, c2, smoothstep(0.0, 1.0, t));
                     break;
                 }
@@ -804,8 +947,8 @@ public enum ShaderSource {
                     float s = sin(theta);
                     float c = cos(theta);
                     float2 rotUV = float2(centered.x * c - centered.y * s, centered.x * s + centered.y * c) + 0.5;
-                    float3 c1 = sampleD1(deck1Tex, logoTex, linearSampler, rotUV, u, ov);
-                    float3 c2 = sampleD2(deck2Tex, logoTex, linearSampler, rotUV, u, ov);
+                    float3 c1 = sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, rotUV, u, ov);
+                    float3 c2 = sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, rotUV, u, ov);
                     outColor = mix(c1, c2, smoothstep(0.0, 1.0, t));
                     break;
                 }
@@ -814,9 +957,9 @@ public enum ShaderSource {
                     float2 offR = float2( shift, 0.0);
                     float2 offB = float2(-shift, 0.0);
                     float blend = smoothstep(0.0, 1.0, t);
-                    float r = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv + offR, u, ov).r, sampleD2(deck2Tex, logoTex, linearSampler, in.uv - offR, u, ov).r, blend);
-                    float g = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov).g, sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov).g, blend);
-                    float b = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv + offB, u, ov).b, sampleD2(deck2Tex, logoTex, linearSampler, in.uv - offB, u, ov).b, blend);
+                    float r = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv + offR, u, ov).r, sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv - offR, u, ov).r, blend);
+                    float g = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov).g, sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov).g, blend);
+                    float b = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv + offB, u, ov).b, sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv - offB, u, ov).b, blend);
                     outColor = float3(r, g, b);
                     break;
                 }
@@ -825,7 +968,7 @@ public enum ShaderSource {
                     float blockScale = mix(240.0, maxCells, midPeak);
                     float2 grid = float2(blockScale * u.outputAspect, blockScale);
                     float2 pixUV = (floor(in.uv * grid) + 0.5) / grid;
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, pixUV, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, pixUV, u, ov), smoothstep(0.0, 1.0, t));
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, pixUV, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, pixUV, u, ov), smoothstep(0.0, 1.0, t));
                     break;
                 }
                 case 23: { // Strobe Cut
@@ -833,19 +976,19 @@ public enum ShaderSource {
                     float phase = fract(u.timeSeconds * hz);
                     float show2 = phase < t ? 1.0 : 0.0;
                     outColor = show2 > 0.5
-                        ? sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov)
-                        : sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov);
+                        ? sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov)
+                        : sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov);
                     break;
                 }
                 case 24: { // Blur Dissolve
                     float radius = (0.008 + p * 0.045) * midPeak;
-                    float3 c1 = blurSampleD1(deck1Tex, logoTex, linearSampler, in.uv, radius, u, ov);
-                    float3 c2 = blurSampleD2(deck2Tex, logoTex, linearSampler, in.uv, radius, u, ov);
+                    float3 c1 = blurSampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, radius, u, ov);
+                    float3 c2 = blurSampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, radius, u, ov);
                     outColor = mix(c1, c2, smoothstep(0.0, 1.0, t));
                     break;
                 }
                 default: {
-                    outColor = mix(sampleD1(deck1Tex, logoTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, linearSampler, in.uv, u, ov), smoothstep(0.0, 1.0, t));
+                    outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov), smoothstep(0.0, 1.0, t));
                     break;
                 }
                 }
@@ -853,10 +996,17 @@ public enum ShaderSource {
             }
         }
 
+        // Ambient VJ Loop in Override Mix mode (blends smoothly over Master beneath Camera/Logo/Text)
+        if (ov.vjLoopMode == 2 && ov.vjLoopHasVideo != 0 && ov.vjLoopOpacity > 0.001) {
+            float2 vjUV = clamp(aspectFillUV(in.uv, ov.vjLoopAspect, u.outputAspect), 0.0, 1.0);
+            float3 vjCol = vjLoopTex.sample(linearSampler, vjUV).rgb;
+            outColor = mix(outColor, vjCol, clamp(ov.vjLoopOpacity, 0.0, 1.0));
+        }
+
         // Live Camera / Crowd Cam Overlay (Full Screen or Rounded PiP)
         outColor = compositeCamera(outColor, cameraTex, linearSampler, in.uv, u.outputAspect, ov);
 
-        // Master Channel Overlays (stay crisp over transitions and camera!)
+        // Master Channel Overlays (stay crisp over transitions, VJ loops, and camera)
         if (ov.logoChannel == 0) {
             outColor = compositeLogo(outColor, logoTex, linearSampler, in.uv, u.outputAspect, masterBeat, ov);
         }

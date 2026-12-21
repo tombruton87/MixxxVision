@@ -14,8 +14,12 @@ public final class LiveCameraManager: NSObject, AVCaptureVideoDataOutputSampleBu
     private let sessionQueue = DispatchQueue(label: "com.mixxxvision.camera.session", qos: .userInitiated)
     private let frameQueue = DispatchQueue(label: "com.mixxxvision.camera.frames", qos: .userInteractive)
 
+    private struct FrameBox {
+        var buffer: CVPixelBuffer?
+    }
+
     private var captureSession: AVCaptureSession?
-    private let frameLock = OSAllocatedUnfairLock<CVPixelBuffer?>(initialState: nil)
+    private let frameLock = OSAllocatedUnfairLock(initialState: FrameBox())
 
     public var onStatusChanged: ((_ devices: [CameraDeviceInfo], _ activeID: String?, _ errorMessage: String?) -> Void)?
 
@@ -62,13 +66,13 @@ public final class LiveCameraManager: NSObject, AVCaptureVideoDataOutputSampleBu
             guard let self else { return }
             self.captureSession?.stopRunning()
             self.captureSession = nil
-            self.frameLock.withLockUnchecked { $0 = nil }
+            self.frameLock.withLockUnchecked { $0.buffer = nil }
             self.notify(activeID: nil, error: nil)
         }
     }
 
     public func latestPixelBuffer() -> CVPixelBuffer? {
-        frameLock.withLockUnchecked { $0 }
+        frameLock.withLockUnchecked { $0.buffer }
     }
 
     private func startSession(preferredDeviceID: String?) {
@@ -133,9 +137,9 @@ public final class LiveCameraManager: NSObject, AVCaptureVideoDataOutputSampleBu
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         if let copy = FrameCache.makeIndependentCopy(of: pb) {
-            frameLock.withLockUnchecked { $0 = copy }
+            frameLock.withLockUnchecked { $0.buffer = copy }
         } else {
-            frameLock.withLockUnchecked { $0 = pb }
+            frameLock.withLockUnchecked { $0.buffer = pb }
         }
     }
 

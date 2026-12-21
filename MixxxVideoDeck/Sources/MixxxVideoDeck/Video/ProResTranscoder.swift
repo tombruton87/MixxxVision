@@ -75,6 +75,22 @@ public final class ProResTranscoder {
         }
     }
 
+    /// Returns total disk footprint of `/tmp/MixxxVideoCache` in megabytes.
+    public static func currentCacheSizeMB() -> Double {
+        let fm = FileManager.default
+        guard let urls = try? fm.contentsOfDirectory(
+            at: cacheDirectory,
+            includingPropertiesForKeys: [.fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) else { return 0.0 }
+        var totalBytes: UInt64 = 0
+        for url in urls where url.pathExtension.lowercased() == "mov" {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            totalBytes &+= UInt64(max(0, size))
+        }
+        return Double(totalBytes) / (1024.0 * 1024.0)
+    }
+
     public final class JobToken: @unchecked Sendable {
         private let lock = NSLock()
         private var _isCancelled = false

@@ -47,6 +47,15 @@ struct MixxxVideoDeckApp: App {
                 }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
 
+                Button(controller.showTelemetryHUD ? "Hide Soundcheck Telemetry HUD" : "Show Soundcheck Telemetry HUD") {
+                    controller.showTelemetryHUD.toggle()
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+
+                Button("Install Mixxx Bridge Files…") {
+                    controller.installMixxxBridge()
+                }
+
                 Divider()
 
                 Button(controller.showMainGraphicsOverlayPanel ? "Hide Overlays Panel" : "Show Overlays Panel (Logo / Text / Border Fill)") {

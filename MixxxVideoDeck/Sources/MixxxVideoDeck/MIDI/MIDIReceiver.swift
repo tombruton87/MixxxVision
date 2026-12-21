@@ -417,6 +417,42 @@ public final class MIDIReceiver {
                 state.lastMIDIEventTime = now
                 state.midiMessageCount &+= 1
             }
+        case 13: // Deck 1 EQ Low
+            syncStore.update { state in
+                state.deck1.eqLow = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
+        case 14: // Deck 1 EQ Mid
+            syncStore.update { state in
+                state.deck1.eqMid = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
+        case 15: // Deck 1 EQ High
+            syncStore.update { state in
+                state.deck1.eqHigh = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
+        case 16: // Deck 2 EQ Low
+            syncStore.update { state in
+                state.deck2.eqLow = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
+        case 17: // Deck 2 EQ Mid
+            syncStore.update { state in
+                state.deck2.eqMid = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
+        case 18: // Deck 2 EQ High
+            syncStore.update { state in
+                state.deck2.eqHigh = norm
+                state.lastMIDIEventTime = now
+                state.midiMessageCount &+= 1
+            }
         default:
             break
         }

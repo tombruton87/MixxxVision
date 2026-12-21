@@ -18,6 +18,8 @@
 //     CC 10: Deck 2 filter super1 (0..127 -> 0.0..1.0, 64 = neutral)
 //     CC 11: Deck 1 beat_active   (0 or 127)
 //     CC 12: Deck 2 beat_active   (0 or 127)
+//     CC 13..15: Deck 1 EQ Low / Mid / High (0..127, 64 = 1.0 neutral)
+//     CC 16..18: Deck 2 EQ Low / Mid / High (0..127, 64 = 1.0 neutral)
 //   Channel 5 Control Change (0xB4, cc, val) — Overlay MIDI Passthrough:
 //     CC 20: Next Transition      CC 21: Prev Transition     CC 22: Random Transition
 //     CC 23: Transition Param     CC 24: Next Video FX       CC 25: Prev Video FX
@@ -87,6 +89,18 @@ MixxxVideoBridge.sendBinaryCC = function(ccNumber, active) {
 MixxxVideoBridge.sendOverlayPassthrough = function(ccNumber, normalized01) {
     var val7 = Math.round(MixxxVideoBridge.clamp(normalized01, 0.0, 1.0) * 127);
     midi.sendShortMsg(0xB4, ccNumber & 0x7F, val7 & 0x7F);
+};
+
+MixxxVideoBridge.sendEQCC = function(ccNumber, eqValue) {
+    // Mixxx EQ parameter1/2/3 range is 0.0 (kill) .. 1.0 (neutral) .. 4.0 (boost)
+    // Map [0.0..1.0] -> [0..64] and [1.0..4.0] -> [64..127] for symmetric knob feel
+    var val7;
+    if (eqValue <= 1.0) {
+        val7 = Math.round(MixxxVideoBridge.clamp(eqValue, 0.0, 1.0) * 64.0);
+    } else {
+        val7 = 64 + Math.round(MixxxVideoBridge.clamp((eqValue - 1.0) / 3.0, 0.0, 1.0) * 63.0);
+    }
+    midi.sendShortMsg(0xB3, ccNumber & 0x7F, val7 & 0x7F);
 };
 
 MixxxVideoBridge.sendRateCC = function(deckNum, rateRatio) {
@@ -210,6 +224,19 @@ MixxxVideoBridge.setupDeck = function(deckNum) {
 
     MixxxVideoBridge.connectSafe(group, "beat_active", function(value) {
         MixxxVideoBridge.sendBinaryCC(deckNum === 1 ? 11 : 12, value > 0);
+    });
+
+    // EQ Low / Mid / High for EQ-reactive GPU video FX
+    var eqGroup = "[EqualizerRack1_" + group + "_Effect1]";
+    var baseEQCC = deckNum === 1 ? 13 : 16;
+    MixxxVideoBridge.connectSafe(eqGroup, "parameter1", function(value) {
+        MixxxVideoBridge.sendEQCC(baseEQCC, value);
+    });
+    MixxxVideoBridge.connectSafe(eqGroup, "parameter2", function(value) {
+        MixxxVideoBridge.sendEQCC(baseEQCC + 1, value);
+    });
+    MixxxVideoBridge.connectSafe(eqGroup, "parameter3", function(value) {
+        MixxxVideoBridge.sendEQCC(baseEQCC + 2, value);
     });
 };
 

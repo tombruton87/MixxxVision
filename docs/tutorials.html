@@ -36,9 +36,9 @@
       <strong>Jump to a tutorial:</strong>
       <a href="#dual-screen">1. Dual-Screen Club Setup</a> &bull;
       <a href="#midi-learn">2. MIDI Learn &amp; Passthrough</a> &bull;
-      <a href="#overlays">3. Logos, Tickers &amp; Now Playing</a> &bull;
-      <a href="#fader-mixing">4. Upfader vs. Crossfader Mixing</a> &bull;
-      <a href="#cache-tuning">5. ProRes vs. Direct RAM Tuning</a>
+      <a href="#overlays">3. Logos, Slideshow &amp; Ambient VJ Loops</a> &bull;
+      <a href="#fader-mixing">4. Upfader, Per-Deck FX &amp; EQ Reactivity</a> &bull;
+      <a href="#cache-tuning">5. ProRes vs. Direct RAM &amp; Soundcheck HUD</a>
     </div>
 
     <!-- Tutorial 1 -->
@@ -106,11 +106,18 @@
     <ol>
       <li>Open the Overlays drawer by clicking <strong>Overlays</strong> (<kbd>&#8984;5</kbd>) in the Main Window or <strong>GFX</strong> in the Floating Overlay.</li>
       <li><strong>Eliminate black bars on 4:3 / vertical clips:</strong> Keep <strong>Border Fill: ON</strong> so pillarboxes automatically fill with a softly blurred, dimmed background copy of the active video.</li>
-      <li><strong>Add your DJ or venue logo:</strong>
+      <li><strong>Add your DJ logo — or a Sponsor Logo Slideshow:</strong>
         <ul>
-          <li>Click <strong>Choose PNG&hellip;</strong> (or drag a transparent <code>.png</code> directly onto the drop pill).</li>
+          <li>Click <strong>Choose PNG&hellip;</strong> (or drag a transparent <code>.png</code> onto the drop pill) for a single watermark, OR click <strong>Slideshow&hellip;</strong> and pick a folder of event/sponsor logos to rotate automatically every 3–60 seconds with smooth crossfades.</li>
           <li>Choose whether the logo sits on <strong>Master</strong> (always steady over transitions) or <strong>Deck 1 / Deck 2</strong> (moves with 3D Cube / Wipes!).</li>
           <li>Use the quick corner snap buttons (<code>TL</code>, <code>TR</code>, <code>BL</code>, <code>BR</code>) and adjust <strong>Scale</strong>, <strong>Mix</strong>, and <strong>Beat Bounce</strong>.</li>
+        </ul>
+      </li>
+      <li><strong>Trigger Ambient VJ Loops (4-Pad Bank):</strong>
+        <ul>
+          <li>Drag any looping <code>.mp4</code> or <code>.mov</code> clip onto <strong>Pad 1–4</strong> (or click the folder icon on a pad) — pad assignments persist across restarts.</li>
+          <li>Choose <strong>Audio Fallback</strong> so your custom VJ loop plays automatically whenever an audio-only MP3/WAV deck is playing, or switch to <strong>Override Mix</strong> to blend the ambient VJ loop straight over Master behind your DJ logo and ticker!</li>
+          <li>Map your hardware controller pads to <strong>VJ Loop Pad 1–4</strong> in MIDI Learn (or IAC Ch 5 CC 38–41) for 1-tap booth triggering.</li>
         </ul>
       </li>
       <li><strong>Fire a live shoutout or scrolling ticker:</strong>
@@ -138,11 +145,13 @@
     </div>
 
     <!-- Tutorial 4 -->
-    <h2 id="fader-mixing">Tutorial 4: Upfader Mixing vs. Crossfader Mixing (<kbd>&#8984;L</kbd>)</h2>
-    <p>Every DJ mixes differently. MixxxVision's <strong>Smart Channel Fader Linking</strong> adapts automatically to your style:</p>
+    <h2 id="fader-mixing">Tutorial 4: Upfader Mixing, Per-Deck FX &amp; Mixxx EQ Reactivity</h2>
+    <p>Every DJ mixes differently. MixxxVision's <strong>Smart Channel Fader Linking</strong> (<kbd>&#8984;L</kbd>), <strong>Per-Deck FX</strong>, and <strong>EQ &rarr; Video</strong> controls adapt live to your mixer:</p>
     <ul>
       <li><strong>Upfader-only DJs (crossfader left centered):</strong> Turn <strong>Channel Faders: Linked</strong> (<kbd>&#8984;L</kbd>) <strong>ON</strong>. With Deck 1 up and Deck 2 down, Deck 1 displays at full 100% brightness (never dimmed to 50%). As you push Deck 2's channel fader up, MixxxVision smoothly animates your selected transition (3D Cube, Dissolve, Wipe, Swirl, etc.) into Deck 2! Pulling both faders down fades cleanly to black.</li>
       <li><strong>Scratch / Crossfader DJs:</strong> Select the <strong>Cut</strong> transition (<kbd>&#8984;1</kbd>) and adjust <strong>Cut Point</strong> (<code>0.15</code> for sharp scratch cut-ins, <code>0.50</code> for center cut). Leave <strong>Channel Faders</strong> ON if you want channel faders to fade to black, or toggle <strong>OFF (XF Only)</strong> for pure crossfader control regardless of channel fader position.</li>
+      <li><strong>Per-Deck Video FX:</strong> In the FX bar (Main Window or Floating Overlay), click <strong>Link</strong> to apply one FX to both decks, or switch to <strong>D1</strong> / <strong>D2</strong> to run completely independent effects (e.g., <em>Kaleidoscope</em> on Deck 1 while Deck 2 stays clean or runs <em>Neon Edges</em>).</li>
+      <li><strong>EQ &rarr; Video Reactivity:</strong> Toggle <strong>EQ &rarr; Video: ON</strong> so Mixxx's 3-band EQ knobs shape each deck's picture in real time — <strong>Low</strong> drives bass-kick punch zoom &amp; warmth, <strong>Mid</strong> drives color saturation (killing Mids creates a moody monochrome drop), and <strong>High</strong> drives crisp highlight contrast.</li>
     </ul>
 
     <div class="shot-card" style="margin: 18px 0;">

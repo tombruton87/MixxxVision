@@ -205,6 +205,11 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
     case toggleBorderFill
     case toggleBlackout
     case toggleLiveCamera
+    case vjLoopPad1
+    case vjLoopPad2
+    case vjLoopPad3
+    case vjLoopPad4
+    case toggleEQReactive
 
     public var id: String { rawValue }
 
@@ -228,6 +233,11 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .toggleBorderFill: return "Toggle Border Fill"
         case .toggleBlackout: return "Master Blackout (Fade)"
         case .toggleLiveCamera: return "Toggle Live Camera / Cam"
+        case .vjLoopPad1: return "VJ Loop Pad 1"
+        case .vjLoopPad2: return "VJ Loop Pad 2"
+        case .vjLoopPad3: return "VJ Loop Pad 3"
+        case .vjLoopPad4: return "VJ Loop Pad 4"
+        case .toggleEQReactive: return "Toggle EQ → Video FX"
         }
     }
 
@@ -261,6 +271,11 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .toggleBorderFill: return 35
         case .toggleBlackout: return 36
         case .toggleLiveCamera: return 37
+        case .vjLoopPad1: return 38
+        case .vjLoopPad2: return 39
+        case .vjLoopPad3: return 40
+        case .vjLoopPad4: return 41
+        case .toggleEQReactive: return 42
         }
     }
 }
@@ -325,6 +340,9 @@ public struct SingleDeckSyncState: Sendable {
     public var volume: Float = 1.0                // 0.0 .. 1.0
     public var rateRatio: Double = 1.0            // ~0.5 .. 1.5
     public var filterKnob: Float = 0.5            // 0.0 = LP, 0.5 = neutral, 1.0 = HP
+    public var eqLow: Float = 0.5                 // 0.0 = kill, 0.5 = neutral, 1.0 = boost
+    public var eqMid: Float = 0.5
+    public var eqHigh: Float = 0.5
     public var beatActive: Bool = false
     public var lastBeatTime: CFTimeInterval = 0
 }
@@ -357,14 +375,21 @@ public struct MixerSyncSnapshot: Sendable {
     public var activeTransition: TransitionType = .dissolve  // Concrete transition rendered by Metal
     public var transitionParam: Float = 0.5                  // 0.0 .. 1.0
     public var fxMode: VideoFXMode = .off
-    public var fxAmount: Float = 0.65                        // 0.0 .. 1.0 Wet / Intensity
-    public var fxParam: Float = 0.5                          // 0.0 .. 1.0 Secondary FX Parameter
+    public var fxAmount: Float = 0.65                        // 0.0 .. 1.0 Wet / Intensity (Deck 1 / Linked)
+    public var fxParam: Float = 0.5                          // 0.0 .. 1.0 Secondary FX Parameter (Deck 1 / Linked)
+    public var deck2FXMode: VideoFXMode = .off               // Independent Deck 2 FX when linkDeckFX == false
+    public var deck2FXAmount: Float = 0.65
+    public var deck2FXParam: Float = 0.5
+    public var linkDeckFX: Bool = true                       // true = both decks share Deck 1 FX; false = independent
     public var linkFilterToFX: Bool = true                   // Mixxx QuickEffect Filter modulates FX amount
+    public var eqReactiveEnabled: Bool = false               // Mixxx Low/Mid/High EQ knobs drive per-deck visuals
     public var respectChannelVolumes: Bool = true
     public var scratchCacheMode: ScratchCacheMode = .proResLRU
     public var avLatencyOffsetMs: Double = 0.0               // -250 .. +250 ms projector/video sync offset
     public var blackoutTarget: Bool = false                  // Smooth master blackout toggle
     public var fallbackVisualizer: FallbackVisualizerMode = .auroraWaves
+    public var vjLoopMode: VJLoopMode = .audioFallback
+    public var vjLoopOpacity: Float = 0.90
     public var overlay = OverlayConfig()
     public var lastMIDIEventTime: CFTimeInterval = 0
     public var midiMessageCount: UInt64 = 0

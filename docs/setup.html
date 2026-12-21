@@ -34,11 +34,11 @@
 
     <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; border-color: rgba(0,229,255,0.35); margin-bottom: 24px;">
       <div>
-        <h3 style="margin:0 0 4px;">MixxxVision v0.3.0 for macOS (Apple Silicon)</h3>
-        <p style="margin:0;">2.7 MB compressed DMG &bull; Includes <code>MixxxVision.app</code> and <code>Mixxx-Controller-Bridge</code> &bull; macOS 14+</p>
+        <h3 style="margin:0 0 4px;">MixxxVision v0.4.0 for macOS (Apple Silicon)</h3>
+        <p style="margin:0;">Lightweight compressed DMG &bull; Built-in 1-Click Mixxx Bridge Installer &bull; macOS 14+</p>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a class="btn primary" href="https://github.com/tombruton87/MixxxVision/releases/download/v0.3.0/MixxxVision-0.3.0-arm64.dmg">Download DMG (2.7 MB) &darr;</a>
+        <a class="btn primary" href="https://github.com/tombruton87/MixxxVision/releases/download/v0.4.0/MixxxVision-0.4.0-arm64.dmg">Download DMG (v0.4.0) &darr;</a>
         <a class="btn" href="https://github.com/tombruton87/MixxxVision/releases/latest" target="_blank" rel="noopener">Release Notes &nearr;</a>
       </div>
     </div>
@@ -49,9 +49,9 @@
 
     <h2>Step 1: Install <code>MixxxVision.app</code> from the DMG</h2>
     <ol>
-      <li>Download and double-click <strong><code>MixxxVision-0.3.0-arm64.dmg</code></strong>.</li>
+      <li>Download and double-click <strong><code>MixxxVision-0.4.0-arm64.dmg</code></strong>.</li>
       <li>Drag <strong><code>MixxxVision.app</code></strong> into the <strong>Applications</strong> folder.</li>
-      <li>Keep the DMG open for Step 3 — it already includes the <strong><code>Mixxx-Controller-Bridge</code></strong> folder!</li>
+      <li>Launch <strong>MixxxVision</strong> — the Mixxx controller bridge is bundled right inside the app!</li>
     </ol>
 
     <div class="callout warn">
@@ -62,7 +62,7 @@
     <h2>Step 2: Enable the macOS IAC Driver (Virtual MIDI Bus)</h2>
     <p>MixxxVision receives 14-bit playhead and crossfader telemetry from Mixxx over macOS's zero-latency built-in virtual MIDI bus.</p>
     <ol>
-      <li>Open <strong>Audio MIDI Setup</strong> (Spotlight search or <code>/Applications/Utilities/Audio MIDI Setup.app</code>).</li>
+      <li>In MixxxVision's top toolbar, click the <strong>MIDI dropdown</strong> &rarr; <strong>Open macOS Audio MIDI Setup&hellip;</strong> (or open <code>/Applications/Utilities/Audio MIDI Setup.app</code>).</li>
       <li>Press <kbd>&#8984;2</kbd> (or menu <strong>Window &rarr; Show MIDI Studio</strong>).</li>
       <li>Double-click <strong>IAC Driver</strong>.</li>
       <li>Check <strong>Device is online</strong>.</li>
@@ -75,16 +75,9 @@
       <code>MixxxVideoBridge</code> is an <strong>output-only</strong> controller script — it defines zero MIDI inputs so it runs alongside your hardware DJ controller (e.g. Native Instruments Traktor Kontrol Z1/Z2, Pioneer DDJ, Numark, Denon) with zero mapping conflicts.
     </p>
     <ol>
-      <li>Open <strong>Mixxx</strong> and go to <strong>Preferences &rarr; Controllers</strong> (<kbd>&#8984;,</kbd>).</li>
-      <li>Click the <strong>Open User Mapping Folder</strong> button — Finder will open the exact <code>controllers/</code> directory your Mixxx installation reads.</li>
-      <li>Open <strong><code>Mixxx-Controller-Bridge</code></strong> inside the DMG and copy both files directly into Mixxx's <code>controllers/</code> folder (not inside a subfolder):
-        <ul>
-          <li><code>MixxxVideoBridge.midi.xml</code></li>
-          <li><code>MixxxVideoBridge.js</code></li>
-        </ul>
-      </li>
+      <li>In MixxxVision's top toolbar, click the <strong>MIDI dropdown</strong> and choose <strong>Install Mixxx Bridge Files&hellip; (1-Click)</strong>. MixxxVision automatically copies both <code>MixxxVideoBridge.midi.xml</code> and <code>MixxxVideoBridge.js</code> straight into Mixxx's <code>controllers/</code> folder. <em>(Prefer manual copy? Both files are also inside <code>Mixxx-Controller-Bridge</code> in the DMG.)</em></li>
       <li><strong>Fully quit Mixxx (<kbd>&#8984;Q</kbd>) and relaunch it.</strong> (Mixxx only scans controller scripts on startup.)</li>
-      <li>Reopen <strong>Preferences &rarr; Controllers</strong>. Leave your hardware DJ controller enabled as-is.</li>
+      <li>Open <strong>Mixxx &rarr; Preferences &rarr; Controllers</strong> (<kbd>&#8984;,</kbd>). Leave your hardware DJ controller enabled as-is.</li>
       <li>Select <strong>IAC Driver Bus 1</strong> in the left sidebar.</li>
       <li>Check <strong>Enabled</strong>.</li>
       <li>Under <strong>Load Mapping</strong>, choose <strong>MixxxVideoBridge (IAC Driver)</strong> and click <strong>OK</strong>.</li>
@@ -106,7 +99,8 @@
     <h2>Step 5: Live Gig Dual-Screen Workflow</h2>
     <ol>
       <li>Connect your external HDMI display or club projector as an extended desktop (not mirrored).</li>
-      <li>Click <strong>Fullscreen &#8984;F</strong> &rarr; select <strong>Fullscreen on Display 2</strong> to send the borderless Program Output straight to the audience screen.</li>
+      <li>Click <strong>Fullscreen &#8984;F</strong> &rarr; select <strong>Fullscreen on Display 2</strong> to send the borderless Program Output straight to the audience screen. MixxxVision remembers this projector display and automatically re-locks borderless fullscreen if the HDMI cable disconnects and reconnects!</li>
+      <li>Click <strong>HUD</strong> (<kbd>&#8679;&#8984;H</kbd>) during soundcheck to verify 60/120 FPS, Deck 1/2 MIDI sync drift (ms), and ProRes disk cache footprint.</li>
       <li>Click <strong>Float Overlay</strong> &rarr; <strong>Float Mini-Overlay &amp; Hide Full Window</strong> (or press <kbd>&#8679;&#8984;P</kbd>).</li>
       <li>Put <strong>Mixxx into Fullscreen</strong> on your MacBook display. MixxxVision's compact HUD stays floating right on top without stealing Mixxx's keyboard shortcuts!</li>
     </ol>
@@ -119,7 +113,7 @@
         <pre><code>git clone https://github.com/tombruton87/MixxxVision.git
 cd MixxxVision
 ./build.sh                 # Compiles build/MixxxVision.app
-./package-dmg.sh 0.3.0     # Packages build/MixxxVision-0.3.0-arm64.dmg
+./package-dmg.sh 0.4.0     # Packages build/MixxxVision-0.4.0-arm64.dmg
 open build/MixxxVision.app</code></pre>
       </div>
     </details>

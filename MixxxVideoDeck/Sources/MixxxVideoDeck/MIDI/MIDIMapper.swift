@@ -77,8 +77,8 @@ public final class MIDIMapper: @unchecked Sendable {
     /// Returns true if consumed by MIDI Learn or matched to an action.
     @discardableResult
     public func handleIncoming(kind: MIDIBinding.Kind, channel: UInt8, number: UInt8, value: UInt8, isMixxxSyncSource: Bool) -> Bool {
-        // Ignore MixxxVideoBridge internal sync telemetry on Channel 4 (0-indexed 3) CC 1..12
-        if isMixxxSyncSource && kind == .cc && channel == 3 && number >= 1 && number <= 12 {
+        // Ignore MixxxVideoBridge internal sync telemetry on Channel 4 (0-indexed 3) CC 1..18
+        if isMixxxSyncSource && kind == .cc && channel == 3 && number >= 1 && number <= 18 {
             return false
         }
 

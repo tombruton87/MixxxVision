@@ -80,12 +80,17 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         didSet {
             syncStore.update { $0.overlay = overlayConfig }
             metalContext.overlayManager.updateLogo(path: overlayConfig.logoImagePath)
+            if overlayConfig.logoSlideshowFolderPath != oldValue.logoSlideshowFolderPath {
+                metalContext.overlayManager.updateLogoSlideshow(folderPath: overlayConfig.logoSlideshowFolderPath)
+                logoSlideshowCount = metalContext.overlayManager.slideshowCount()
+            }
             if overlayConfig.cameraEnabled != oldValue.cameraEnabled || overlayConfig.cameraDeviceID != oldValue.cameraDeviceID {
                 syncLiveCameraState()
             }
             saveOverlayConfig()
         }
     }
+    @Published public var logoSlideshowCount: Int = 0
     @Published public var overlayPresets: [OverlayPreset] = OverlayPreset.defaultPresets()
     @Published public var newOverlayPresetName: String = ""
     @Published public var isBlackoutActive: Bool = false {
@@ -105,6 +110,21 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     }
     @Published public var cameraDevices: [CameraDeviceInfo] = []
     @Published public var cameraErrorText: String? = nil
+    @Published public var showTelemetryHUD: Bool = false
+    @Published public var telemetryFPS: Double = 0.0
+    @Published public var telemetryCacheMB: Double = 0.0
+    @Published public var statusBannerMessage: String? = nil
+    @Published public var vjLoopMode: VJLoopMode = .audioFallback {
+        didSet {
+            syncStore.update { $0.vjLoopMode = vjLoopMode }
+            UserDefaults.standard.set(vjLoopMode.rawValue, forKey: "MixxxVision.VJLoopMode")
+        }
+    }
+    @Published public var vjLoopOpacity: Float = 0.90 {
+        didSet { syncStore.update { $0.vjLoopOpacity = vjLoopOpacity } }
+    }
+    @Published public var vjLoopPads: [VJLoopPad] = (0..<4).map { VJLoopPad(id: $0) }
+    @Published public var activeVJLoopPadIndex: Int? = nil
     private var lastAnnouncedNowPlayingKey: String = ""
     @Published public var listenToHardwareMIDI: Bool = true {
         didSet { midiReceiver.listenToHardwareMIDI = listenToHardwareMIDI }
@@ -150,10 +170,36 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     @Published public var fxParam: Float = 0.5 {
         didSet { syncStore.update { $0.fxParam = fxParam } }
     }
+    @Published public var deck2FXMode: VideoFXMode = .off {
+        didSet {
+            if deck2FXMode != .off {
+                lastActiveDeck2FXMode = deck2FXMode
+            }
+            syncStore.update { $0.deck2FXMode = deck2FXMode }
+        }
+    }
+    @Published public var deck2FXAmount: Float = 0.65 {
+        didSet { syncStore.update { $0.deck2FXAmount = deck2FXAmount } }
+    }
+    @Published public var deck2FXParam: Float = 0.5 {
+        didSet { syncStore.update { $0.deck2FXParam = deck2FXParam } }
+    }
+    @Published public var linkDeckFX: Bool = true {
+        didSet { syncStore.update { $0.linkDeckFX = linkDeckFX } }
+    }
+    /// Active deck being edited in the FX bar when `linkDeckFX == false` (1 or 2).
+    @Published public var selectedFXEditDeck: Int = 1
+    @Published public var eqReactiveEnabled: Bool = false {
+        didSet {
+            syncStore.update { $0.eqReactiveEnabled = eqReactiveEnabled }
+            UserDefaults.standard.set(eqReactiveEnabled, forKey: "MixxxVision.EQReactive")
+        }
+    }
     @Published public var linkFilterToFX: Bool = true {
         didSet { syncStore.update { $0.linkFilterToFX = linkFilterToFX } }
     }
     private var lastActiveFXMode: VideoFXMode = .rgbGlitch
+    private var lastActiveDeck2FXMode: VideoFXMode = .rgbGlitch
     @Published public var scratchCacheMode: ScratchCacheMode = .proResLRU {
         didSet { syncStore.update { $0.scratchCacheMode = scratchCacheMode } }
     }
@@ -213,6 +259,9 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         self.outputWindowController.onFullscreenChanged = { [weak self] isFS in
             Task { @MainActor in self?.isOutputFullscreen = isFS }
         }
+        self.outputWindowController.onDisplayHotPlugEvent = { [weak self] msg in
+            Task { @MainActor in self?.showStatusBanner(msg) }
+        }
 
         // Restore saved monitor layout proportions
         let ud = UserDefaults.standard
@@ -241,6 +290,19 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         if ud.object(forKey: "MixxxVision.AVLatencyOffsetMs") != nil {
             self.avLatencyOffsetMs = max(-250, min(250, ud.double(forKey: "MixxxVision.AVLatencyOffsetMs")))
         }
+        if ud.object(forKey: "MixxxVision.EQReactive") != nil {
+            self.eqReactiveEnabled = ud.bool(forKey: "MixxxVision.EQReactive")
+        }
+        if ud.object(forKey: "MixxxVision.VJLoopMode") != nil,
+           let savedMode = VJLoopMode(rawValue: ud.integer(forKey: "MixxxVision.VJLoopMode")) {
+            self.vjLoopMode = savedMode
+        }
+        if let padData = ud.data(forKey: "MixxxVision.VJLoopPads.v1"),
+           let decodedPads = try? JSONDecoder().decode([VJLoopPad].self, from: padData),
+           decodedPads.count == 4 {
+            self.vjLoopPads = decodedPads
+        }
+        self.telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
         self.cameraDevices = self.metalContext.liveCamera.discoverDevices()
         self.metalContext.liveCamera.onStatusChanged = { [weak self] devices, _, error in
             Task { @MainActor in
@@ -296,12 +358,13 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
                 let snap = self.syncStore.snapshot()
                 _ = self.deck1.stepAndAcquirePixelBuffer(syncState: snap.deck1, hostTime: now)
                 _ = self.deck2.stepAndAcquirePixelBuffer(syncState: snap.deck2, hostTime: now)
+                self.metalContext.vjLoop.step(hostTime: now)
             }
         }
         RunLoop.main.add(syncTimer, forMode: .common)
         self.videoSyncTimer = syncTimer
 
-        // 30Hz lightweight UI polling for timecodes, sliders, and MIDI activity LED
+        // 30Hz lightweight UI polling for timecodes, sliders, telemetry, and MIDI activity LED
         var heartbeatTick = 0
         let refreshTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
@@ -312,9 +375,13 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
                 self.deck2Meta = self.deck2.currentMetadata()
                 self.midiActivePulse = (CACurrentMediaTime() - snap.lastMIDIEventTime) < 0.35
                 self.metalDrawCount = self.metalContext.totalFramesDrawn
+                self.telemetryFPS = self.metalContext.measuredMasterFPS
                 self.checkAutoNowPlaying(snapshot: snap)
                 heartbeatTick += 1
                 if heartbeatTick % 60 == 0 {
+                    if self.showTelemetryHUD {
+                        self.telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
+                    }
                     DiagLog.log("HEARTBEAT draws=\(self.metalContext.totalFramesDrawn) midiMsgs=\(snap.midiMessageCount) xf=\(String(format: "%.2f", snap.crossfader)) \(self.deck1.debugSummary(syncState: snap.deck1)) \(self.deck2.debugSummary(syncState: snap.deck2))")
                 }
             }
@@ -357,21 +424,67 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         selectedTransition = list[nextIdx]
     }
 
+    public var isEditingDeck2FX: Bool {
+        !linkDeckFX && selectedFXEditDeck == 2
+    }
+
+    public var activeEditFXMode: VideoFXMode {
+        get { isEditingDeck2FX ? deck2FXMode : fxMode }
+        set {
+            if isEditingDeck2FX {
+                deck2FXMode = newValue
+            } else {
+                fxMode = newValue
+            }
+        }
+    }
+
+    public var activeEditFXAmount: Float {
+        get { isEditingDeck2FX ? deck2FXAmount : fxAmount }
+        set {
+            if isEditingDeck2FX {
+                deck2FXAmount = newValue
+            } else {
+                fxAmount = newValue
+            }
+        }
+    }
+
+    public var activeEditFXParam: Float {
+        get { isEditingDeck2FX ? deck2FXParam : fxParam }
+        set {
+            if isEditingDeck2FX {
+                deck2FXParam = newValue
+            } else {
+                fxParam = newValue
+            }
+        }
+    }
+
     public func cycleFX(step: Int) {
         let list = VideoFXMode.allCases
-        guard let idx = list.firstIndex(of: fxMode) else {
-            fxMode = .off
+        let current = activeEditFXMode
+        guard let idx = list.firstIndex(of: current) else {
+            activeEditFXMode = .off
             return
         }
         let nextIdx = (idx + step + list.count) % list.count
-        fxMode = list[nextIdx]
+        activeEditFXMode = list[nextIdx]
     }
 
     public func toggleFXEnabled() {
-        if fxMode == .off {
-            fxMode = lastActiveFXMode
+        if isEditingDeck2FX {
+            if deck2FXMode == .off {
+                deck2FXMode = lastActiveDeck2FXMode
+            } else {
+                deck2FXMode = .off
+            }
         } else {
-            fxMode = .off
+            if fxMode == .off {
+                fxMode = lastActiveFXMode
+            } else {
+                fxMode = .off
+            }
         }
     }
 
@@ -396,9 +509,9 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         case .toggleFX:
             toggleFXEnabled()
         case .fxAmount:
-            fxAmount = min(1.0, max(0.0, value))
+            activeEditFXAmount = min(1.0, max(0.0, value))
         case .fxParam:
-            fxParam = min(1.0, max(0.0, value))
+            activeEditFXParam = min(1.0, max(0.0, value))
         case .toggleChannelFaders:
             respectChannelVolumes.toggle()
         case .toggleFloatingOverlay:
@@ -417,7 +530,126 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             isBlackoutActive.toggle()
         case .toggleLiveCamera:
             overlayConfig.cameraEnabled.toggle()
+        case .vjLoopPad1:
+            triggerVJLoopPad(0)
+        case .vjLoopPad2:
+            triggerVJLoopPad(1)
+        case .vjLoopPad3:
+            triggerVJLoopPad(2)
+        case .vjLoopPad4:
+            triggerVJLoopPad(3)
+        case .toggleEQReactive:
+            eqReactiveEnabled.toggle()
         }
+    }
+
+    public func showStatusBanner(_ message: String, autoDismissAfter seconds: Double = 6.0) {
+        statusBannerMessage = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            if self?.statusBannerMessage == message {
+                self?.statusBannerMessage = nil
+            }
+        }
+    }
+
+    public func installMixxxBridge() {
+        let result = MixxxBridgeInstaller.installInteractive()
+        showStatusBanner(result.message, autoDismissAfter: 9.0)
+    }
+
+    public func openAudioMIDISetup() {
+        MixxxBridgeInstaller.openAudioMIDISetup()
+    }
+
+    // MARK: - Ambient VJ Loop Pads (4 Persistent Seamless Loop Clips)
+
+    public func triggerVJLoopPad(_ index: Int) {
+        guard index >= 0 && index < vjLoopPads.count else { return }
+        if activeVJLoopPadIndex == index {
+            stopVJLoop()
+            return
+        }
+        guard let path = vjLoopPads[index].filePath, FileManager.default.fileExists(atPath: path) else {
+            pickVJLoopFile(forPad: index)
+            return
+        }
+        if vjLoopMode == .off {
+            vjLoopMode = .audioFallback
+        }
+        activeVJLoopPadIndex = index
+        metalContext.vjLoop.playLoop(url: URL(fileURLWithPath: path), padIndex: index)
+    }
+
+    public func stopVJLoop() {
+        activeVJLoopPadIndex = nil
+        metalContext.vjLoop.stop()
+    }
+
+    public func pickVJLoopFile(forPad index: Int) {
+        let panel = NSOpenPanel()
+        panel.title = "Choose Ambient VJ Loop Video for Pad \(index + 1)"
+        panel.allowedContentTypes = [.mpeg4Movie, .quickTimeMovie, .movie]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            setVJLoopFile(url: url, forPad: index)
+        }
+    }
+
+    public func setVJLoopFile(url: URL, forPad index: Int) {
+        guard index >= 0 && index < vjLoopPads.count else { return }
+        let resolved = ProResTranscoder.resolveFileURL(url)
+        vjLoopPads[index].filePath = resolved.path
+        vjLoopPads[index].label = resolved.deletingPathExtension().lastPathComponent
+        saveVJLoopPads()
+        if vjLoopMode == .off {
+            vjLoopMode = .audioFallback
+        }
+        activeVJLoopPadIndex = index
+        metalContext.vjLoop.playLoop(url: resolved, padIndex: index)
+    }
+
+    public func clearVJLoopPad(_ index: Int) {
+        guard index >= 0 && index < vjLoopPads.count else { return }
+        if activeVJLoopPadIndex == index {
+            stopVJLoop()
+        }
+        vjLoopPads[index] = VJLoopPad(id: index)
+        saveVJLoopPads()
+    }
+
+    private func saveVJLoopPads() {
+        if let data = try? JSONEncoder().encode(vjLoopPads) {
+            UserDefaults.standard.set(data, forKey: "MixxxVision.VJLoopPads.v1")
+        }
+    }
+
+    // MARK: - Sponsor / Logo Slideshow Folder
+
+    public func openLogoSlideshowFolderPicker() {
+        let panel = NSOpenPanel()
+        panel.title = "Select Sponsor / Logo Slideshow Folder (PNG / JPG / HEIC)"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            let resolved = ProResTranscoder.resolveFileURL(url)
+            overlayConfig.logoSlideshowFolderPath = resolved.path
+            overlayConfig.logoEnabled = true
+            metalContext.overlayManager.updateLogoSlideshow(folderPath: resolved.path)
+            logoSlideshowCount = metalContext.overlayManager.slideshowCount()
+            if logoSlideshowCount == 0 {
+                showStatusBanner("No PNG/JPG/HEIC images found in \(resolved.lastPathComponent).")
+            } else {
+                showStatusBanner("Logo slideshow active: \(logoSlideshowCount) logos rotating every \(Int(overlayConfig.logoSlideshowIntervalSec))s.")
+            }
+        }
+    }
+
+    public func clearLogoSlideshow() {
+        overlayConfig.logoSlideshowFolderPath = nil
+        metalContext.overlayManager.updateLogoSlideshow(folderPath: nil)
+        logoSlideshowCount = 0
     }
 
     public func refreshCameras() {
@@ -533,6 +765,8 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             self.overlayPresets = decoded
         }
         metalContext.overlayManager.updateLogo(path: overlayConfig.logoImagePath)
+        metalContext.overlayManager.updateLogoSlideshow(folderPath: overlayConfig.logoSlideshowFolderPath)
+        logoSlideshowCount = metalContext.overlayManager.slideshowCount()
     }
 
     private func saveOverlayConfig() {
@@ -599,6 +833,7 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             protected.insert(ProResTranscoder.cacheURL(for: u2).standardizedFileURL.path)
         }
         ProResTranscoder.clearCache(excluding: protected)
+        telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
     }
 
     public func openFilePicker(forDeck deck: Int) {
@@ -752,6 +987,31 @@ public struct ControlWindowView: View {
     public var body: some View {
         VStack(spacing: 10) {
             topToolbar
+            if let banner = controller.statusBannerMessage {
+                HStack(spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.cyan)
+                    Text(banner)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    Spacer()
+                    Button {
+                        controller.statusBannerMessage = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.cyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+            }
+            if controller.showTelemetryHUD {
+                telemetryHUDStrip
+            }
             if controller.showMainGraphicsOverlayPanel {
                 GraphicsOverlayDrawerView(controller: controller, compact: false) {
                     controller.showMainGraphicsOverlayPanel = false
@@ -819,6 +1079,13 @@ public struct ControlWindowView: View {
                             }
                         }
                     }
+                }
+                Divider()
+                Button("Install Mixxx Bridge Files… (1-Click)") {
+                    controller.installMixxxBridge()
+                }
+                Button("Open macOS Audio MIDI Setup…") {
+                    controller.openAudioMIDISetup()
                 }
             } label: {
                 Label(
@@ -893,6 +1160,20 @@ public struct ControlWindowView: View {
             }
             .menuStyle(.borderedButton)
             .help("Choose ProRes 422 Proxy (4GB auto-cleaned) or Direct H.264/HEVC + RAM cache")
+
+            // Soundcheck Telemetry HUD Toggle (⇧⌘H)
+            Button {
+                controller.showTelemetryHUD.toggle()
+                if controller.showTelemetryHUD {
+                    controller.telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
+                }
+            } label: {
+                Label("HUD", systemImage: "gauge.with.dots.needle.67percent")
+                    .font(.caption2.weight(.semibold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(controller.showTelemetryHUD ? .green.opacity(0.75) : Color.white.opacity(0.14))
+            .help("Toggle live Soundcheck Telemetry HUD: FPS, MIDI Sync Drift, ProRes Cache & Projector Status (⇧⌘H)")
 
             // Graphics Overlays Drawer Button (Logo, Text/Ticker, Now Playing, Border Fill, Presets)
             Button {
@@ -977,6 +1258,36 @@ public struct ControlWindowView: View {
             .menuStyle(.borderedButton)
             .tint(.blue)
         }
+    }
+
+    private var telemetryHUDStrip: some View {
+        let d1Drift = controller.deck1Meta.syncDriftMs.map { String(format: "%+.0fms", $0) } ?? "Free"
+        let d2Drift = controller.deck2Meta.syncDriftMs.map { String(format: "%+.0fms", $0) } ?? "Free"
+        let savedProj = controller.outputWindowController.preferredDisplayName ?? "Auto"
+        return HStack(spacing: 14) {
+            Label(String(format: "%.0f FPS", controller.telemetryFPS), systemImage: "waveform.path.ecg")
+                .foregroundStyle(controller.telemetryFPS >= 55 ? .green : .orange)
+            Text("D1 Drift: \(d1Drift)")
+                .foregroundStyle(.cyan)
+            Text("D2 Drift: \(d2Drift)")
+                .foregroundStyle(.orange)
+            Text(String(format: "ProRes Cache: %.0f MB / 4096 MB", controller.telemetryCacheMB))
+                .foregroundStyle(.secondary)
+            Text("Projector: \(savedProj)")
+                .foregroundStyle(.purple)
+                .lineLimit(1)
+            if let padIdx = controller.activeVJLoopPadIndex, padIdx < controller.vjLoopPads.count {
+                Text("VJ Loop: \(controller.vjLoopPads[padIdx].label)")
+                    .foregroundStyle(.teal)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.10), lineWidth: 1))
     }
 
     private var autoLoadPillTitle: String {
@@ -1152,8 +1463,35 @@ public struct ControlWindowView: View {
                     .frame(width: 64, alignment: .trailing)
             }
 
-            // Dedicated Video FX Row (full parity with Floating Overlay: 11 FX + Wet + Param + Filter Link)
-            HStack(spacing: 10) {
+            // Dedicated Video FX Row (Per-Deck D1/D2 or Linked + 11 FX + Wet + Param + Filter & EQ Reactivity)
+            HStack(spacing: 8) {
+                // Per-Deck FX Scope: Link (Both) / D1 / D2
+                HStack(spacing: 2) {
+                    Button("Link") {
+                        controller.linkDeckFX = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(controller.linkDeckFX ? .purple : Color.white.opacity(0.12))
+                    .controlSize(.small)
+
+                    Button("D1") {
+                        controller.linkDeckFX = false
+                        controller.selectedFXEditDeck = 1
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 1) ? .cyan : Color.white.opacity(0.12))
+                    .controlSize(.small)
+
+                    Button("D2") {
+                        controller.linkDeckFX = false
+                        controller.selectedFXEditDeck = 2
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 2) ? .orange : Color.white.opacity(0.12))
+                    .controlSize(.small)
+                }
+                .help("Apply one linked FX to both decks, or run independent FX on Deck 1 and Deck 2")
+
                 HStack(spacing: 3) {
                     Button {
                         controller.cycleFX(step: -1)
@@ -1164,14 +1502,17 @@ public struct ControlWindowView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
 
-                    Picker("FX", selection: $controller.fxMode) {
+                    Picker("FX", selection: Binding(
+                        get: { controller.activeEditFXMode },
+                        set: { controller.activeEditFXMode = $0 }
+                    )) {
                         ForEach(VideoFXMode.allCases) { fx in
                             Text("FX: \(fx.label)").tag(fx)
                         }
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
-                    .frame(width: 145)
+                    .frame(width: 138)
 
                     Button {
                         controller.cycleFX(step: 1)
@@ -1186,54 +1527,68 @@ public struct ControlWindowView: View {
                 Button {
                     controller.toggleFXEnabled()
                 } label: {
-                    Text(controller.fxMode == .off ? "FX Off" : "FX On")
+                    Text(controller.activeEditFXMode == .off ? "FX Off" : "FX On")
                         .font(.caption2.weight(.bold))
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(controller.fxMode == .off ? Color.white.opacity(0.14) : .cyan)
+                .tint(controller.activeEditFXMode == .off ? Color.white.opacity(0.14) : (controller.isEditingDeck2FX ? .orange : .cyan))
                 .controlSize(.small)
 
                 // FX Amount (Wet) Slider
                 HStack(spacing: 5) {
-                    Text("Wet \(Int(controller.fxAmount * 100))%")
+                    Text("Wet \(Int(controller.activeEditFXAmount * 100))%")
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.cyan)
-                        .frame(width: 56, alignment: .trailing)
+                        .foregroundStyle(controller.isEditingDeck2FX ? .orange : .cyan)
+                        .frame(width: 54, alignment: .trailing)
                     Slider(
                         value: Binding(
-                            get: { Double(controller.fxAmount) },
-                            set: { controller.fxAmount = Float($0) }
+                            get: { Double(controller.activeEditFXAmount) },
+                            set: { controller.activeEditFXAmount = Float($0) }
                         ),
                         in: 0.0...1.0
                     )
-                    .frame(width: 110)
-                    .tint(.cyan)
+                    .frame(width: 94)
+                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
 
                 // FX Secondary Param Slider
                 HStack(spacing: 5) {
-                    Text(controller.fxMode.paramLabel)
+                    Text(controller.activeEditFXMode.paramLabel)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .frame(minWidth: 56, alignment: .trailing)
+                        .frame(minWidth: 52, alignment: .trailing)
                     Slider(
                         value: Binding(
-                            get: { Double(controller.fxParam) },
-                            set: { controller.fxParam = Float($0) }
+                            get: { Double(controller.activeEditFXParam) },
+                            set: { controller.activeEditFXParam = Float($0) }
                         ),
                         in: 0.0...1.0
                     )
-                    .frame(width: 110)
-                    .tint(.cyan)
+                    .frame(width: 94)
+                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
 
                 Spacer()
 
                 Button {
+                    controller.eqReactiveEnabled.toggle()
+                } label: {
+                    Label(
+                        controller.eqReactiveEnabled ? "EQ → Video: ON" : "EQ → Video: OFF",
+                        systemImage: "slider.horizontal.below.square.filled.and.square"
+                    )
+                    .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(controller.eqReactiveEnabled ? .pink : Color.white.opacity(0.14))
+                .controlSize(.small)
+                .help("Drive Bass punch zoom, Mid saturation, and High contrast directly from Mixxx's 3-band EQ knobs")
+
+                Button {
                     controller.linkFilterToFX.toggle()
                 } label: {
                     Label(
-                        controller.linkFilterToFX ? "Mixxx Filter → FX: ON" : "Mixxx Filter → FX: OFF",
+                        controller.linkFilterToFX ? "Filter → FX: ON" : "Filter → FX: OFF",
                         systemImage: "dial.medium.fill"
                     )
                     .font(.caption2.weight(.semibold))

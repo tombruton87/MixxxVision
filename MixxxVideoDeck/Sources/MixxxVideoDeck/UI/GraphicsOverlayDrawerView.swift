@@ -118,6 +118,9 @@ public struct GraphicsOverlayDrawerView: View {
                 boothToolsSection
                     .frame(maxWidth: .infinity)
             }
+
+            // Ambient VJ Loop 4-Pad Bank (Audio Fallback or Master Override Mix)
+            vjLoopSection
         }
         .padding(8)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -266,6 +269,14 @@ public struct GraphicsOverlayDrawerView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
 
+                Button("Slideshow…") {
+                    controller.openLogoSlideshowFolderPicker()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(controller.logoSlideshowCount > 0 ? .purple : Color.white.opacity(0.12))
+                .controlSize(.mini)
+                .help("Rotate a folder of sponsor/event PNG logos with smooth fades")
+
                 Button {
                     controller.overlayConfig.logoBeatBounce.toggle()
                 } label: {
@@ -277,6 +288,30 @@ public struct GraphicsOverlayDrawerView: View {
                 .controlSize(.mini)
 
                 Spacer()
+            }
+
+            if controller.logoSlideshowCount > 0 {
+                HStack(spacing: 6) {
+                    Text("Rotate \(controller.logoSlideshowCount) logos / \(Int(controller.overlayConfig.logoSlideshowIntervalSec))s")
+                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.purple)
+                    Slider(
+                        value: $controller.overlayConfig.logoSlideshowIntervalSec,
+                        in: 3.0...60.0,
+                        step: 1.0
+                    )
+                    .controlSize(.mini)
+                    .tint(.purple)
+                    Button {
+                        controller.clearLogoSlideshow()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Stop logo slideshow folder rotation")
+                }
             }
 
             // Drop target / active logo file pill + Channel selector
@@ -428,6 +463,117 @@ public struct GraphicsOverlayDrawerView: View {
                     get: { Double(controller.overlayConfig.textScrollSpeed) },
                     set: { controller.overlayConfig.textScrollSpeed = Float($0) }
                 ), range: 0.0...0.45)
+            }
+        }
+        .padding(7)
+        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6))
+    }
+
+    // MARK: Ambient VJ Loop 4-Pad Bank
+
+    private var vjLoopSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Label("Ambient VJ Loops", systemImage: "repeat.circle.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.teal)
+
+                ForEach(VJLoopMode.allCases) { mode in
+                    Button(mode.label) {
+                        controller.vjLoopMode = mode
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(controller.vjLoopMode == mode ? .teal : Color.white.opacity(0.12))
+                    .controlSize(.mini)
+                }
+
+                labeledSlider("Mix", value: Binding(
+                    get: { Double(controller.vjLoopOpacity) },
+                    set: { controller.vjLoopOpacity = Float($0) }
+                ), range: 0...1)
+                .frame(width: 110)
+
+                if controller.activeVJLoopPadIndex != nil {
+                    Button("Stop") {
+                        controller.stopVJLoop()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+
+                Spacer()
+            }
+
+            HStack(spacing: 6) {
+                ForEach(controller.vjLoopPads) { pad in
+                    let isActive = (controller.activeVJLoopPadIndex == pad.id)
+                    let hasFile = (pad.filePath != nil)
+                    HStack(spacing: 4) {
+                        Button {
+                            controller.triggerVJLoopPad(pad.id)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: isActive ? "stop.fill" : (hasFile ? "play.fill" : "plus"))
+                                    .font(.system(size: 9, weight: .bold))
+                                Text(pad.label)
+                                    .font(.system(size: 9, weight: isActive ? .bold : .medium))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(isActive ? .teal : (hasFile ? Color.white.opacity(0.15) : Color.white.opacity(0.08)))
+                        .controlSize(.mini)
+
+                        Button {
+                            controller.pickVJLoopFile(forPad: pad.id)
+                        } label: {
+                            Image(systemName: "folder")
+                                .font(.system(size: 9))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("Assign MP4/MOV loop to Pad \(pad.id + 1)")
+
+                        if hasFile {
+                            Button {
+                                controller.clearVJLoopPad(pad.id)
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 8, weight: .bold))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help("Clear Pad \(pad.id + 1)")
+                        }
+                    }
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(isActive ? Color.teal.opacity(0.18) : Color.white.opacity(0.04))
+                    )
+                    .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                        guard let first = providers.first else { return false }
+                        first.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                            var raw: URL?
+                            if let data = item as? Data {
+                                raw = URL(dataRepresentation: data, relativeTo: nil)
+                            } else if let url = item as? URL {
+                                raw = url
+                            } else if let nsurl = item as? NSURL {
+                                raw = nsurl as URL
+                            }
+                            if let raw {
+                                let realURL = ((raw as NSURL).filePathURL ?? raw).standardizedFileURL
+                                DispatchQueue.main.async {
+                                    controller.setVJLoopFile(url: realURL, forPad: pad.id)
+                                }
+                            }
+                        }
+                        return true
+                    }
+                }
             }
         }
         .padding(7)

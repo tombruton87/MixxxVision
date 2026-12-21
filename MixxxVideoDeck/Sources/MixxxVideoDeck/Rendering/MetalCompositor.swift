@@ -5,7 +5,7 @@ import MetalKit
 import os
 import QuartzCore
 
-/// Must match `CompositorUniforms` in `ShaderSource.swift` byte-for-byte (96 bytes).
+/// Must match `CompositorUniforms` in `ShaderSource.swift` byte-for-byte (128 bytes).
 private struct CompositorUniforms {
     var crossfader: Float = 0.0
     var deck1Gain: Float = 1.0
@@ -13,32 +13,42 @@ private struct CompositorUniforms {
     var transitionType: Int32 = 0
 
     var transitionParam: Float = 0.5
-    var fxMode: Int32 = 0
     var viewMode: Int32 = 0
-    var deck1Filter: Float = 0.5
-
-    var deck2Filter: Float = 0.5
-    var deck1BeatDecay: Float = 0.0
-    var deck2BeatDecay: Float = 0.0
     var timeSeconds: Float = 0.0
-
     var outputAspect: Float = 16.0 / 9.0
+
     var deck1Aspect: Float = 16.0 / 9.0
     var deck2Aspect: Float = 16.0 / 9.0
     var deck1HasVideo: Int32 = 0
-
     var deck2HasVideo: Int32 = 0
-    var linkChannelFaders: Int32 = 1
-    var fxAmount: Float = 0.65
-    var fxParam: Float = 0.5
 
+    var linkChannelFaders: Int32 = 1
     var linkFilterToFX: Int32 = 1
+    var eqReactiveEnabled: Int32 = 0
+    var deck1FXMode: Int32 = 0
+
+    var deck1FXAmount: Float = 0.65
+    var deck1FXParam: Float = 0.5
+    var deck2FXMode: Int32 = 0
+    var deck2FXAmount: Float = 0.65
+
+    var deck2FXParam: Float = 0.5
+    var deck1Filter: Float = 0.5
+    var deck2Filter: Float = 0.5
+    var deck1BeatDecay: Float = 0.0
+
+    var deck2BeatDecay: Float = 0.0
+    var deck1EQLow: Float = 0.5
+    var deck1EQMid: Float = 0.5
+    var deck1EQHigh: Float = 0.5
+
+    var deck2EQLow: Float = 0.5
+    var deck2EQMid: Float = 0.5
+    var deck2EQHigh: Float = 0.5
     var pad0: Int32 = 0
-    var pad1: Int32 = 0
-    var pad2: Int32 = 0
 }
 
-/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (112 bytes).
+/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (128 bytes).
 private struct OverlayUniforms {
     var borderFillEnabled: Int32 = 1
     var logoEnabled: Int32 = 0
@@ -73,7 +83,12 @@ private struct OverlayUniforms {
     var cameraPosX: Float = 0.16
     var cameraPosY: Float = 0.80
     var cameraAspect: Float = 16.0 / 9.0
-    var pad0: Int32 = 0
+    var vjLoopHasVideo: Int32 = 0
+
+    var vjLoopMode: Int32 = 1
+    var vjLoopAspect: Float = 16.0 / 9.0
+    var vjLoopOpacity: Float = 0.90
+    var pad1: Int32 = 0
 }
 
 public enum RenderViewMode: Int32, Sendable {
@@ -90,10 +105,32 @@ public final class SharedMetalContext {
     public let blackTexture: MTLTexture
     public let overlayManager: OverlayTextureManager
     public let liveCamera = LiveCameraManager()
+    public let vjLoop = VJLoopEngine()
     public private(set) var textureCache: CVMetalTextureCache?
 
     private let startTime = CACurrentMediaTime()
-    private let frameCounterLock = OSAllocatedUnfairLock(initialState: UInt64(0))
+    private struct FPSCounter {
+        var totalFrames: UInt64 = 0
+        var currentMasterFPS: Double = 0.0
+    }
+    private let frameCounterLock = OSAllocatedUnfairLock(initialState: FPSCounter())
+
+    public var totalFramesDrawn: UInt64 {
+        frameCounterLock.withLockUnchecked { $0.totalFrames }
+    }
+
+    public var measuredMasterFPS: Double {
+        frameCounterLock.withLockUnchecked { $0.currentMasterFPS }
+    }
+
+    public func incrementFramesDrawn(masterFPSUpdate: Double? = nil) {
+        frameCounterLock.withLockUnchecked { s in
+            s.totalFrames &+= 1
+            if let fps = masterFPSUpdate {
+                s.currentMasterFPS = fps
+            }
+        }
+    }
     private struct BlackoutState {
         var currentLevel: Float = 0.0
         var lastUpdated: CFTimeInterval = 0
@@ -113,14 +150,6 @@ public final class SharedMetalContext {
             }
             return state.currentLevel
         }
-    }
-
-    public var totalFramesDrawn: UInt64 {
-        frameCounterLock.withLockUnchecked { $0 }
-    }
-
-    public func incrementFramesDrawn() {
-        frameCounterLock.withLockUnchecked { $0 &+= 1 }
     }
 
     public init?() {
@@ -240,6 +269,8 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
     private let deck2: VideoDeckEngine
     private let viewMode: RenderViewMode
     private let drivesDeckSync: Bool
+    private var localFPSCount: Int = 0
+    private var localFPSWindowStart: CFTimeInterval = CACurrentMediaTime()
 
     public init(
         context: SharedMetalContext,
@@ -313,18 +344,17 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         let beatDecay1 = max(0.0, Float(1.0 - (now - snapshot.deck1.lastBeatTime) / 0.22))
         let beatDecay2 = max(0.0, Float(1.0 - (now - snapshot.deck2.lastBeatTime) / 0.22))
 
+        let d2FXMode = snapshot.linkDeckFX ? snapshot.fxMode : snapshot.deck2FXMode
+        let d2FXAmt = snapshot.linkDeckFX ? snapshot.fxAmount : snapshot.deck2FXAmount
+        let d2FXPar = snapshot.linkDeckFX ? snapshot.fxParam : snapshot.deck2FXParam
+
         var uniforms = CompositorUniforms(
             crossfader: snapshot.crossfader,
             deck1Gain: snapshot.deck1.volume,
             deck2Gain: snapshot.deck2.volume,
             transitionType: Int32(snapshot.activeTransition.rawValue),
             transitionParam: snapshot.transitionParam,
-            fxMode: Int32(snapshot.fxMode.rawValue),
             viewMode: viewMode.rawValue,
-            deck1Filter: snapshot.deck1.filterKnob,
-            deck2Filter: snapshot.deck2.filterKnob,
-            deck1BeatDecay: snapshot.deck1.lastBeatTime > 0 ? beatDecay1 : 0.0,
-            deck2BeatDecay: snapshot.deck2.lastBeatTime > 0 ? beatDecay2 : 0.0,
             timeSeconds: context.elapsedSeconds,
             outputAspect: drawableW / drawableH,
             deck1Aspect: aspect1,
@@ -332,17 +362,30 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             deck1HasVideo: has1,
             deck2HasVideo: has2,
             linkChannelFaders: snapshot.respectChannelVolumes ? 1 : 0,
-            fxAmount: snapshot.fxAmount,
-            fxParam: snapshot.fxParam,
             linkFilterToFX: snapshot.linkFilterToFX ? 1 : 0,
-            pad0: 0,
-            pad1: 0,
-            pad2: 0
+            eqReactiveEnabled: snapshot.eqReactiveEnabled ? 1 : 0,
+            deck1FXMode: Int32(snapshot.fxMode.rawValue),
+            deck1FXAmount: snapshot.fxAmount,
+            deck1FXParam: snapshot.fxParam,
+            deck2FXMode: Int32(d2FXMode.rawValue),
+            deck2FXAmount: d2FXAmt,
+            deck2FXParam: d2FXPar,
+            deck1Filter: snapshot.deck1.filterKnob,
+            deck2Filter: snapshot.deck2.filterKnob,
+            deck1BeatDecay: snapshot.deck1.lastBeatTime > 0 ? beatDecay1 : 0.0,
+            deck2BeatDecay: snapshot.deck2.lastBeatTime > 0 ? beatDecay2 : 0.0,
+            deck1EQLow: snapshot.deck1.eqLow,
+            deck1EQMid: snapshot.deck1.eqMid,
+            deck1EQHigh: snapshot.deck1.eqHigh,
+            deck2EQLow: snapshot.deck2.eqLow,
+            deck2EQMid: snapshot.deck2.eqMid,
+            deck2EQHigh: snapshot.deck2.eqHigh,
+            pad0: 0
         )
 
-        // Resolve Logo, Text/Ticker/Now-Playing, and Live Camera GPU textures
+        // Resolve Logo (single or rotating Sponsor Slideshow), Text/Ticker/Now-Playing, Live Camera, and VJ Loop textures
         let ovCfg = snapshot.overlay
-        let (logoTex, logoAspect, hasLogoTex) = context.overlayManager.currentLogoTexture()
+        let logoState = context.overlayManager.resolveLogoRenderState(config: ovCfg, now: now)
         let textState = context.overlayManager.resolveTextRenderState(config: ovCfg, now: now)
 
         var retainedCVCam: CVMetalTexture?
@@ -357,19 +400,31 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             hasCamTex = true
         }
 
+        var retainedCVLoop: CVMetalTexture?
+        var loopTex: MTLTexture = context.blackTexture
+        var loopAspect: Float = 16.0 / 9.0
+        var hasLoopTex: Bool = false
+        if snapshot.vjLoopMode != .off, let loopPB = context.vjLoop.latestPixelBuffer(),
+           let (mtlLoop, cvLoop) = context.makeMetalTexture(from: loopPB) {
+            loopTex = mtlLoop
+            retainedCVLoop = cvLoop
+            loopAspect = Float(mtlLoop.width) / max(1.0, Float(mtlLoop.height))
+            hasLoopTex = true
+        }
+
         let blackout = context.steppedBlackoutFactor(targetOn: snapshot.blackoutTarget, now: now)
         let d1VisActive: Int32 = (has1 == 0 && (snapshot.deck1.isTrackLoaded || snapshot.deck1.isPlaying)) ? 1 : 0
         let d2VisActive: Int32 = (has2 == 0 && (snapshot.deck2.isTrackLoaded || snapshot.deck2.isPlaying)) ? 1 : 0
 
         var overlayUniforms = OverlayUniforms(
             borderFillEnabled: ovCfg.borderFillEnabled ? 1 : 0,
-            logoEnabled: (ovCfg.logoEnabled && hasLogoTex) ? 1 : 0,
+            logoEnabled: (ovCfg.logoEnabled && logoState.hasLogo) ? 1 : 0,
             logoChannel: Int32(ovCfg.logoChannel.rawValue),
-            logoOpacity: ovCfg.logoOpacity,
+            logoOpacity: ovCfg.logoOpacity * logoState.opacityMultiplier,
             logoScale: ovCfg.logoScale,
             logoPosX: ovCfg.logoPosX,
             logoPosY: ovCfg.logoPosY,
-            logoAspect: logoAspect,
+            logoAspect: logoState.aspect,
             logoBeatBounce: ovCfg.logoBeatBounce ? 1 : 0,
             textEnabled: textState.enabled ? 1 : 0,
             textOpacity: textState.opacity,
@@ -389,15 +444,20 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             cameraPosX: ovCfg.cameraPosX,
             cameraPosY: ovCfg.cameraPosY,
             cameraAspect: camAspect,
-            pad0: 0
+            vjLoopHasVideo: hasLoopTex ? 1 : 0,
+            vjLoopMode: Int32(snapshot.vjLoopMode.rawValue),
+            vjLoopAspect: loopAspect,
+            vjLoopOpacity: snapshot.vjLoopOpacity,
+            pad1: 0
         )
 
         encoder.setRenderPipelineState(context.pipelineState)
         encoder.setFragmentTexture(tex1, index: 0)
         encoder.setFragmentTexture(tex2, index: 1)
-        encoder.setFragmentTexture(logoTex, index: 2)
+        encoder.setFragmentTexture(logoState.texture, index: 2)
         encoder.setFragmentTexture(textState.texture, index: 3)
         encoder.setFragmentTexture(camTex, index: 4)
+        encoder.setFragmentTexture(loopTex, index: 5)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<CompositorUniforms>.stride, index: 0)
         encoder.setFragmentBytes(&overlayUniforms, length: MemoryLayout<OverlayUniforms>.stride, index: 1)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
@@ -407,15 +467,27 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         let keepAlive1 = retainedCVTex1
         let keepAlive2 = retainedCVTex2
         let keepAliveCam = retainedCVCam
+        let keepAliveLoop = retainedCVLoop
         commandBuffer.addCompletedHandler { _ in
             _ = keepAlive1
             _ = keepAlive2
             _ = keepAliveCam
+            _ = keepAliveLoop
         }
 
         commandBuffer.present(drawable)
         commandBuffer.commit()
-        context.incrementFramesDrawn()
+        var fpsSample: Double? = nil
+        if viewMode == .master {
+            localFPSCount += 1
+            let dt = now - localFPSWindowStart
+            if dt >= 0.5 {
+                fpsSample = Double(localFPSCount) / dt
+                localFPSCount = 0
+                localFPSWindowStart = now
+            }
+        }
+        context.incrementFramesDrawn(masterFPSUpdate: fpsSample)
 
         if let cache = context.textureCache {
             CVMetalTextureCacheFlush(cache, 0)
