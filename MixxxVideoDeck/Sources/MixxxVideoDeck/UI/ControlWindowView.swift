@@ -58,6 +58,7 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     public let midiReceiver: MIDIReceiver
     public let dbWatcher = MixxxDatabaseWatcher()
     public let videoIndex = VideoLibraryIndex()
+    public let trackVideoLinks = TrackVideoLinkStore()
     public let outputWindowController: OutputWindowController
     public private(set) var floatingOverlayController: FloatingOverlayController?
     public weak var mainWindow: NSWindow?
@@ -195,9 +196,53 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             UserDefaults.standard.set(eqReactiveEnabled, forKey: "MixxxVision.EQReactive")
         }
     }
+    @Published public var beatSyncFXEnabled: Bool = true {
+        didSet {
+            syncStore.update { $0.beatSyncFXEnabled = beatSyncFXEnabled }
+            UserDefaults.standard.set(beatSyncFXEnabled, forKey: "MixxxVision.BeatSyncFX")
+        }
+    }
     @Published public var linkFilterToFX: Bool = true {
         didSet { syncStore.update { $0.linkFilterToFX = linkFilterToFX } }
     }
+    @Published public var deck1Zoom: Float = 1.0 {
+        didSet { syncStore.update { $0.deck1Zoom = deck1Zoom } }
+    }
+    @Published public var deck2Zoom: Float = 1.0 {
+        didSet { syncStore.update { $0.deck2Zoom = deck2Zoom } }
+    }
+    @Published public var deck1Brightness: Float = 0.0 {
+        didSet { syncStore.update { $0.deck1Brightness = deck1Brightness } }
+    }
+    @Published public var deck2Brightness: Float = 0.0 {
+        didSet { syncStore.update { $0.deck2Brightness = deck2Brightness } }
+    }
+    @Published public var deck1Contrast: Float = 1.0 {
+        didSet { syncStore.update { $0.deck1Contrast = deck1Contrast } }
+    }
+    @Published public var deck2Contrast: Float = 1.0 {
+        didSet { syncStore.update { $0.deck2Contrast = deck2Contrast } }
+    }
+    @Published public var showDeck1Trim: Bool = false
+    @Published public var showDeck2Trim: Bool = false
+    @Published public var deck1LastFingerprint: TrackFingerprint? = nil
+    @Published public var deck2LastFingerprint: TrackFingerprint? = nil
+    @Published public var deck1TrackLinked: Bool = false
+    @Published public var deck2TrackLinked: Bool = false
+    @Published public var isRecordingMix: Bool = false
+    @Published public var recordingElapsedSec: Double = 0.0
+    @Published public var recordIncludeAudio: Bool = false
+    @Published public var autoCrossfadeDurationSec: Double = 3.0
+    @Published public var isAutoCrossfading: Bool = false
+    @Published public var showSetupChecklist: Bool = false
+    @Published public var bridgeInstalled: Bool = false
+    @Published public var skinInstalled: Bool = false
+    @Published public var updateReleaseURL: URL? = nil
+
+    private var autoXFStartTime: CFTimeInterval = 0
+    private var autoXFStartVal: Float = -1.0
+    private var autoXFEndVal: Float = 1.0
+    private var autoXFDuration: Double = 3.0
     private var lastActiveFXMode: VideoFXMode = .rgbGlitch
     private var lastActiveDeck2FXMode: VideoFXMode = .rgbGlitch
     @Published public var scratchCacheMode: ScratchCacheMode = .proResLRU {
@@ -208,6 +253,7 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     }
     @Published public var isOutputFullscreen: Bool = false
     @Published public var isFloatingOverlayVisible: Bool = false
+    @Published public var lastDockTargetIsTopBay: Bool = false
     @Published public var overlayDrawer: OverlayDrawerMode = .none
     @Published public var isMainWindowPinned: Bool = false {
         didSet { applyMainWindowPinState() }
@@ -293,6 +339,13 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         if ud.object(forKey: "MixxxVision.EQReactive") != nil {
             self.eqReactiveEnabled = ud.bool(forKey: "MixxxVision.EQReactive")
         }
+        if ud.object(forKey: "MixxxVision.BeatSyncFX") != nil {
+            self.beatSyncFXEnabled = ud.bool(forKey: "MixxxVision.BeatSyncFX")
+        }
+        refreshSetupChecklistStatus()
+        if !ud.bool(forKey: "MixxxVision.SetupChecklistDismissed") && (!bridgeInstalled || !skinInstalled) {
+            self.showSetupChecklist = true
+        }
         if ud.object(forKey: "MixxxVision.VJLoopMode") != nil,
            let savedMode = VJLoopMode(rawValue: ud.integer(forKey: "MixxxVision.VJLoopMode")) {
             self.vjLoopMode = savedMode
@@ -355,6 +408,15 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let now = CACurrentMediaTime()
+                if self.isAutoCrossfading {
+                    let t = min(1.0, max(0.0, (now - self.autoXFStartTime) / max(0.2, self.autoXFDuration)))
+                    let eased = Float(0.5 - 0.5 * cos(t * Double.pi))
+                    let val = self.autoXFStartVal + (self.autoXFEndVal - self.autoXFStartVal) * eased
+                    self.syncStore.update { $0.crossfader = val }
+                    if t >= 1.0 {
+                        self.isAutoCrossfading = false
+                    }
+                }
                 let snap = self.syncStore.snapshot()
                 _ = self.deck1.stepAndAcquirePixelBuffer(syncState: snap.deck1, hostTime: now)
                 _ = self.deck2.stepAndAcquirePixelBuffer(syncState: snap.deck2, hostTime: now)
@@ -364,7 +426,7 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
         RunLoop.main.add(syncTimer, forMode: .common)
         self.videoSyncTimer = syncTimer
 
-        // 30Hz lightweight UI polling for timecodes, sliders, telemetry, and MIDI activity LED
+        // 30Hz lightweight UI polling for timecodes, sliders, telemetry, recording clock, and MIDI activity LED
         var heartbeatTick = 0
         let refreshTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
@@ -376,6 +438,9 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
                 self.midiActivePulse = (CACurrentMediaTime() - snap.lastMIDIEventTime) < 0.35
                 self.metalDrawCount = self.metalContext.totalFramesDrawn
                 self.telemetryFPS = self.metalContext.measuredMasterFPS
+                if self.isRecordingMix {
+                    self.recordingElapsedSec = self.metalContext.recorder.currentStatus().elapsedSeconds
+                }
                 self.checkAutoNowPlaying(snapshot: snap)
                 heartbeatTick += 1
                 if heartbeatTick % 60 == 0 {
@@ -540,6 +605,193 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
             triggerVJLoopPad(3)
         case .toggleEQReactive:
             eqReactiveEnabled.toggle()
+        case .autoCrossfade:
+            triggerAutoCrossfade()
+        case .toggleRecordMix:
+            toggleRecordMix()
+        }
+    }
+
+    // MARK: - Master Video Mix Recorder (AVAssetWriter + Metal)
+
+    public func toggleRecordMix() {
+        if isRecordingMix {
+            metalContext.recorder.stopRecording { [weak self] savedURL in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.isRecordingMix = false
+                    self.recordingElapsedSec = 0
+                    if let savedURL {
+                        self.showStatusBanner("Saved 1080p video mix → ~/Movies/\(savedURL.lastPathComponent)", autoDismissAfter: 10.0)
+                    } else {
+                        self.showStatusBanner("Recording stopped.")
+                    }
+                }
+            }
+        } else {
+            metalContext.recorder.startRecording(
+                width: 1920,
+                height: 1080,
+                fps: 60.0,
+                includeAudio: recordIncludeAudio
+            ) { [weak self] result in
+                Task { @MainActor in
+                    guard let self else { return }
+                    switch result {
+                    case .success(let url):
+                        self.isRecordingMix = true
+                        self.recordingElapsedSec = 0
+                        self.showStatusBanner("Recording 1080p 60fps mix → ~/Movies/\(url.lastPathComponent)")
+                    case .failure(let err):
+                        self.isRecordingMix = false
+                        self.showStatusBanner("Recording failed: \(err.localizedDescription)", autoDismissAfter: 9.0)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 1-Click Smooth Auto Video Crossfade
+
+    public func triggerAutoCrossfade(durationSec: Double? = nil) {
+        if isAutoCrossfading {
+            isAutoCrossfading = false
+            return
+        }
+        let current = syncStore.read { $0.crossfader }
+        autoXFStartVal = current
+        autoXFEndVal = current <= 0.0 ? 1.0 : -1.0
+        autoXFDuration = durationSec ?? autoCrossfadeDurationSec
+        autoXFStartTime = CACurrentMediaTime()
+        isAutoCrossfading = true
+    }
+
+    // MARK: - Per-Deck Trim & Remember Track-to-Video Pairing
+
+    public func resetDeckTrim(_ deck: Int) {
+        if deck == 1 {
+            deck1Zoom = 1.0
+            deck1Brightness = 0.0
+            deck1Contrast = 1.0
+        } else {
+            deck2Zoom = 1.0
+            deck2Brightness = 0.0
+            deck2Contrast = 1.0
+        }
+    }
+
+    public func toggleLinkCurrentTrackVideo(deck: Int) {
+        let fp = (deck == 1) ? deck1LastFingerprint : deck2LastFingerprint
+        let meta = (deck == 1) ? deck1.currentMetadata() : deck2.currentMetadata()
+        guard let fp else {
+            showStatusBanner("Load an audio track in Mixxx Deck \(deck) first, then click Link to pair its video.")
+            return
+        }
+        if trackVideoLinks.isLinked(fingerprint: fp) {
+            trackVideoLinks.unlink(fingerprint: fp)
+            if deck == 1 { deck1TrackLinked = false } else { deck2TrackLinked = false }
+            showStatusBanner("Unlinked custom video pairing for Deck \(deck) track.")
+        } else if let url = meta.sourceURL {
+            trackVideoLinks.link(fingerprint: fp, videoURL: url, displayTitle: meta.title)
+            if deck == 1 { deck1TrackLinked = true } else { deck2TrackLinked = true }
+            showStatusBanner("Remembered '\(meta.title)' for this Mixxx track! It will auto-load every future time.")
+        } else {
+            showStatusBanner("Drop or load a video onto Deck \(deck) first, then click Link to remember it.")
+        }
+    }
+
+    // MARK: - Setup Checklist, Booth Profile Export/Import & Update Check
+
+    public func refreshSetupChecklistStatus() {
+        bridgeInstalled = MixxxBridgeInstaller.isBridgeInstalled()
+        skinInstalled = MixxxBridgeInstaller.isVideoScratchSkinInstalled()
+    }
+
+    public func dismissSetupChecklist() {
+        showSetupChecklist = false
+        UserDefaults.standard.set(true, forKey: "MixxxVision.SetupChecklistDismissed")
+    }
+
+    public func exportBoothProfile() {
+        let stringBindings = Dictionary(uniqueKeysWithValues: midiMapper.allBindings.map { ($0.key.rawValue, $0.value) })
+        let profile = BoothProfile(
+            overlayConfig: overlayConfig,
+            overlayPresets: overlayPresets,
+            vjLoopPads: vjLoopPads,
+            vjLoopModeRaw: vjLoopMode.rawValue,
+            fallbackVisualizerRaw: fallbackVisualizer.rawValue,
+            avLatencyOffsetMs: avLatencyOffsetMs,
+            eqReactiveEnabled: eqReactiveEnabled,
+            beatSyncFXEnabled: beatSyncFXEnabled,
+            linkChannelFaders: respectChannelVolumes,
+            deck1Zoom: deck1Zoom,
+            deck2Zoom: deck2Zoom,
+            deck1Brightness: deck1Brightness,
+            deck2Brightness: deck2Brightness,
+            deck1Contrast: deck1Contrast,
+            deck2Contrast: deck2Contrast,
+            midiBindings: stringBindings,
+            trackVideoLinks: trackVideoLinks.allEntries()
+        )
+        let res = BoothProfileManager.exportProfile(profile)
+        showStatusBanner(res.message)
+    }
+
+    public func importBoothProfile() {
+        guard let result = BoothProfileManager.importProfile() else { return }
+        switch result {
+        case .success(let p):
+            overlayConfig = p.overlayConfig
+            if !p.overlayPresets.isEmpty {
+                overlayPresets = p.overlayPresets
+                saveOverlayPresets()
+            }
+            if p.vjLoopPads.count == 4 {
+                vjLoopPads = p.vjLoopPads
+                saveVJLoopPads()
+            }
+            if let mode = VJLoopMode(rawValue: p.vjLoopModeRaw) { vjLoopMode = mode }
+            if let vis = FallbackVisualizerMode(rawValue: p.fallbackVisualizerRaw) { fallbackVisualizer = vis }
+            avLatencyOffsetMs = p.avLatencyOffsetMs
+            eqReactiveEnabled = p.eqReactiveEnabled
+            beatSyncFXEnabled = p.beatSyncFXEnabled
+            respectChannelVolumes = p.linkChannelFaders
+            deck1Zoom = p.deck1Zoom
+            deck2Zoom = p.deck2Zoom
+            deck1Brightness = p.deck1Brightness
+            deck2Brightness = p.deck2Brightness
+            deck1Contrast = p.deck1Contrast
+            deck2Contrast = p.deck2Contrast
+            var restoredMIDI: [MIDIControlAction: MIDIBinding] = [:]
+            for (k, v) in p.midiBindings {
+                if let action = MIDIControlAction(rawValue: k) {
+                    restoredMIDI[action] = v
+                }
+            }
+            midiMapper.replaceBindings(restoredMIDI)
+            trackVideoLinks.replaceAll(with: p.trackVideoLinks)
+            showStatusBanner("Imported Booth Profile (\(p.overlayPresets.count) presets, \(restoredMIDI.count) MIDI binds, \(p.trackVideoLinks.count) track links).")
+        case .failure(let err):
+            showStatusBanner("Import failed: \(err.localizedDescription)", autoDismissAfter: 8.0)
+        }
+    }
+
+    public func checkForUpdates() {
+        showStatusBanner("Checking GitHub Releases for MixxxVision updates…", autoDismissAfter: 4.0)
+        Task {
+            let result = await BoothProfileManager.checkForUpdates()
+            switch result {
+            case .success(let info):
+                if info.isUpdateAvailable {
+                    self.updateReleaseURL = info.releaseURL
+                    self.showStatusBanner("Update available: MixxxVision v\(info.latestVersion) (current: v\(info.currentVersion)) — click Open Release!", autoDismissAfter: 15.0)
+                } else {
+                    self.updateReleaseURL = nil
+                    self.showStatusBanner("MixxxVision v\(info.currentVersion) is up to date!")
+                }
+            case .failure(let err):
+                self.showStatusBanner("Update check failed: \(err.localizedDescription)")
+            }
         }
     }
 
@@ -554,7 +806,24 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
 
     public func installMixxxBridge() {
         let result = MixxxBridgeInstaller.installInteractive()
+        refreshSetupChecklistStatus()
         showStatusBanner(result.message, autoDismissAfter: 9.0)
+    }
+
+    public func installMixxxVideoScratchSkin() {
+        let result = MixxxBridgeInstaller.installVideoScratchSkinInteractive()
+        refreshSetupChecklistStatus()
+        showStatusBanner(result.message, autoDismissAfter: 10.0)
+    }
+
+    public func toggleSnapOverlayToVideoScratchDock() {
+        lastDockTargetIsTopBay.toggle()
+        floatingOverlayController?.snapToVideoScratchDock(lastDockTargetIsTopBay ? .topBay : .centerStrip)
+    }
+
+    public func snapOverlayToVideoScratchDock(_ target: FloatingOverlayController.VideoScratchDockTarget) {
+        lastDockTargetIsTopBay = (target == .topBay)
+        floatingOverlayController?.snapToVideoScratchDock(target)
     }
 
     public func openAudioMIDISetup() {
@@ -810,6 +1079,9 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     public func registerMainWindow(_ window: NSWindow) {
         guard mainWindow !== window else { return }
         mainWindow = window
+        // Seamless dark obsidian titlebar matching the hardware console chassis
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(calibratedRed: 0.043, green: 0.047, blue: 0.067, alpha: 1.0)
         applyMainWindowPinState()
     }
 
@@ -910,6 +1182,23 @@ public final class AppController: ObservableObject, MIDIReceiverDelegate, MixxxD
     }
 
     private func resolveAndLoadFingerprint(_ fingerprint: TrackFingerprint, retryIfMissing: Bool) {
+        if fingerprint.deck == 1 {
+            deck1LastFingerprint = fingerprint
+            deck1TrackLinked = trackVideoLinks.isLinked(fingerprint: fingerprint)
+        } else {
+            deck2LastFingerprint = fingerprint
+            deck2TrackLinked = trackVideoLinks.isLinked(fingerprint: fingerprint)
+        }
+
+        // 0. Priority 0: User's explicitly remembered Track-to-Video link!
+        if let customMatch = trackVideoLinks.match(fingerprint: fingerprint) {
+            let targetDeck = fingerprint.deck == 1 ? self.deck1 : self.deck2
+            if targetDeck.currentMetadata().sourceURL?.standardizedFileURL != customMatch.videoURL.standardizedFileURL {
+                self.loadVideo(url: customMatch.videoURL, onDeck: fingerprint.deck, title: customMatch.displayTitle)
+            }
+            return
+        }
+
         // 1. Instant <0.1ms check against indexed local video folders (zero TCC/SQLite overhead!)
         if let localMatch = videoIndex.match(fingerprint: fingerprint) {
             let targetDeck = fingerprint.deck == 1 ? self.deck1 : self.deck2
@@ -990,12 +1279,17 @@ public struct ControlWindowView: View {
             if let banner = controller.statusBannerMessage {
                 HStack(spacing: 8) {
                     Image(systemName: "info.circle.fill")
-                        .foregroundStyle(.cyan)
+                        .foregroundStyle(DJTheme.deck1Cyan)
                     Text(banner)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white)
                         .lineLimit(2)
                     Spacer()
+                    if let url = controller.updateReleaseURL {
+                        DJPillButton("Open Release ↗", isActive: true, activeColor: DJTheme.emerald, compact: true) {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
                     Button {
                         controller.statusBannerMessage = nil
                     } label: {
@@ -1007,7 +1301,10 @@ public struct ControlWindowView: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Color.cyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+                .background(DJTheme.deck1Cyan.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+            }
+            if controller.showSetupChecklist {
+                setupChecklistCard
             }
             if controller.showTelemetryHUD {
                 telemetryHUDStrip
@@ -1026,36 +1323,52 @@ public struct ControlWindowView: View {
             decksRow
             crossfaderBar
         }
-        .padding(12)
-        .background(Color(nsColor: NSColor(calibratedWhite: 0.08, alpha: 1.0)))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            LinearGradient(
+                colors: [DJTheme.chassisBg, Color(red: 0.025, green: 0.028, blue: 0.042)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
         .preferredColorScheme(.dark)
-        .frame(minWidth: 960, minHeight: 520)
+        .frame(minWidth: 1020, minHeight: 540)
     }
 
-    // MARK: Top Bar
+    // MARK: Top Console Header Bar
 
     private var topToolbar: some View {
-        HStack(spacing: 12) {
-            // App Badge & Live MIDI Pulse
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            // Left Cluster: Brand Identity + Live MIDI Pulse + Compact Connection Pills
+            HStack(spacing: 7) {
                 if let iconImage = NSApp.applicationIconImage {
                     Image(nsImage: iconImage)
                         .resizable()
                         .interpolation(.high)
                         .frame(width: 24, height: 24)
+                        .shadow(color: DJTheme.deck1Cyan.opacity(0.25), radius: 4)
                 }
 
                 Circle()
-                    .fill(controller.midiActivePulse ? Color.green : (controller.connectedMIDINames.isEmpty ? Color.red : Color.orange))
-                    .frame(width: 9, height: 9)
-                    .shadow(color: controller.midiActivePulse ? .green.opacity(0.8) : .clear, radius: 4)
+                    .fill(controller.midiActivePulse ? DJTheme.emerald : (controller.connectedMIDINames.isEmpty ? DJTheme.liveRed : DJTheme.deck2Orange))
+                    .frame(width: 8, height: 8)
+                    .shadow(color: controller.midiActivePulse ? DJTheme.emerald.opacity(0.85) : .clear, radius: 5)
 
                 Text("MixxxVision")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [.white, Color.white.opacity(0.82)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
 
-            // MIDI Source Selector
+            // Compact MIDI / Bridge Menu
             Menu {
                 Button {
                     controller.selectMIDISource(nil)
@@ -1084,21 +1397,49 @@ public struct ControlWindowView: View {
                 Button("Install Mixxx Bridge Files… (1-Click)") {
                     controller.installMixxxBridge()
                 }
+                Button("Install Video Scratch Skin… (Vertical Waveforms)") {
+                    controller.installMixxxVideoScratchSkin()
+                }
                 Button("Open macOS Audio MIDI Setup…") {
                     controller.openAudioMIDISetup()
                 }
+                Divider()
+                Button(controller.showSetupChecklist ? "Hide 4-Step Setup Checklist" : "Show 4-Step Setup Checklist") {
+                    controller.refreshSetupChecklistStatus()
+                    controller.showSetupChecklist.toggle()
+                }
+                Divider()
+                Button("Export Booth Profile (.json)…") {
+                    controller.exportBoothProfile()
+                }
+                Button("Import Booth Profile (.json)…") {
+                    controller.importBoothProfile()
+                }
+                Button("Check for Updates…") {
+                    controller.checkForUpdates()
+                }
             } label: {
-                Label(
-                    controller.connectedMIDINames.isEmpty ? "IAC Disconnected" : controller.connectedMIDINames.joined(separator: ", "),
-                    systemImage: "cable.connector"
-                )
-                .font(.caption)
-                .lineLimit(1)
+                HStack(spacing: 4) {
+                    Image(systemName: "cable.connector")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(controller.connectedMIDINames.isEmpty ? DJTheme.liveRed : DJTheme.deck1Cyan)
+                    Text(controller.connectedMIDINames.isEmpty ? "IAC Off" : "IAC")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundStyle(.white.opacity(0.90))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4.5)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white.opacity(0.11), lineWidth: 1))
             }
-            .menuStyle(.borderedButton)
-            .frame(maxWidth: 210)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(controller.connectedMIDINames.isEmpty ? "IAC Disconnected — click to install Mixxx Bridge or open Audio MIDI Setup" : "Connected MIDI: \(controller.connectedMIDINames.joined(separator: ", "))")
 
-            // Auto-Load Library / Mixxx DB Menu
+            // Compact Auto-Load Video Library Menu
+            let libReady = (controller.indexedVideoCount > 0 || (controller.dbPath != nil && !controller.dbNeedsAuthorization))
             Menu {
                 Button("Add Music Video Folder… (Instant Auto-Load)") {
                     controller.videoIndex.promptAndAddFolder()
@@ -1116,29 +1457,32 @@ public struct ControlWindowView: View {
                     controller.openFullDiskAccessSettings()
                 }
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: (controller.indexedVideoCount > 0 || (controller.dbPath != nil && !controller.dbNeedsAuthorization)) ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle((controller.indexedVideoCount > 0 || (controller.dbPath != nil && !controller.dbNeedsAuthorization)) ? .green : .orange)
-                        .font(.caption2)
+                HStack(spacing: 4) {
+                    Image(systemName: libReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(libReady ? DJTheme.emerald : DJTheme.deck2Orange)
+                        .font(.system(size: 10))
                     Text(autoLoadPillTitle)
-                        .font(.caption2.weight(.medium))
+                        .font(.system(size: 10.5, weight: .medium))
                         .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-            } primaryAction: {
-                if controller.indexedVideoCount == 0 {
-                    controller.videoIndex.promptAndAddFolder()
-                } else if controller.dbNeedsAuthorization {
-                    controller.dbWatcher.requestDatabaseFolderAccess()
-                } else {
-                    controller.videoIndex.rescanAll()
-                }
+                .foregroundStyle(.white.opacity(0.88))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4.5)
+                .background(
+                    (libReady ? Color.white.opacity(0.06) : DJTheme.deck2Orange.opacity(0.16)),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(libReady ? Color.white.opacity(0.11) : DJTheme.deck2Orange.opacity(0.45), lineWidth: 1)
+                )
             }
-            .menuStyle(.borderedButton)
-            .tint((controller.indexedVideoCount > 0 || !controller.dbNeedsAuthorization) ? .secondary : .orange)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("Configure Music Video Folders & Mixxx DB Auto-Load")
 
-            Spacer()
-
-            // Scratch Cache Strategy Menu (ProRes 4GB LRU vs Direct MP4 + RAM)
+            // Scratch Cache Strategy Menu
             Menu {
                 ForEach(ScratchCacheMode.allCases) { mode in
                     Button {
@@ -1155,109 +1499,275 @@ public struct ControlWindowView: View {
                     controller.clearProResCache()
                 }
             } label: {
-                Label(controller.scratchCacheMode.shortLabel, systemImage: controller.scratchCacheMode == .proResLRU ? "bolt.fill" : "memorychip")
-                    .font(.caption2.weight(.medium))
+                HStack(spacing: 4) {
+                    Image(systemName: controller.scratchCacheMode == .proResLRU ? "bolt.fill" : "memorychip")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(controller.scratchCacheMode == .proResLRU ? DJTheme.deck1Cyan : DJTheme.masterPurple)
+                    Text(controller.scratchCacheMode.shortLabel)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundStyle(.white.opacity(0.84))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4.5)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 1))
             }
-            .menuStyle(.borderedButton)
+            .menuStyle(.borderlessButton)
+            .fixedSize()
             .help("Choose ProRes 422 Proxy (4GB auto-cleaned) or Direct H.264/HEVC + RAM cache")
 
-            // Soundcheck Telemetry HUD Toggle (⇧⌘H)
-            Button {
-                controller.showTelemetryHUD.toggle()
-                if controller.showTelemetryHUD {
-                    controller.telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
+            Spacer(minLength: 4)
+
+            // Center Cluster: Studio Drawers (Overlays, MIDI Learn, Telemetry HUD)
+            HStack(spacing: 5) {
+                DJPillButton(
+                    "Overlays",
+                    systemImage: "photo.on.rectangle.angled",
+                    isActive: controller.overlayConfig.logoEnabled || controller.overlayConfig.textEnabled || controller.showMainGraphicsOverlayPanel || controller.activeVJLoopPadIndex != nil,
+                    activeColor: DJTheme.teal
+                ) {
+                    controller.showMainGraphicsOverlayPanel.toggle()
                 }
-            } label: {
-                Label("HUD", systemImage: "gauge.with.dots.needle.67percent")
-                    .font(.caption2.weight(.semibold))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(controller.showTelemetryHUD ? .green.opacity(0.75) : Color.white.opacity(0.14))
-            .help("Toggle live Soundcheck Telemetry HUD: FPS, MIDI Sync Drift, ProRes Cache & Projector Status (⇧⌘H)")
+                .help("Logo, Slideshow, Text/Ticker, Ambient VJ Loops, Camera & Presets (⌘5)")
 
-            // Graphics Overlays Drawer Button (Logo, Text/Ticker, Now Playing, Border Fill, Presets)
-            Button {
-                controller.showMainGraphicsOverlayPanel.toggle()
-            } label: {
-                Label("Overlays", systemImage: "photo.on.rectangle.angled")
-                    .font(.caption.weight(.medium))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint((controller.overlayConfig.logoEnabled || controller.overlayConfig.textEnabled || controller.showMainGraphicsOverlayPanel) ? .teal : Color.white.opacity(0.14))
-            .help("Logo, Text/Ticker, Auto Now Playing, Border Fill & Presets (⌘5)")
-
-            // MIDI Learn / Passthrough Drawer Button
-            Button {
-                controller.showMainMIDIPanel.toggle()
-            } label: {
-                Label(controller.midiLearningAction != nil ? "MIDI Learn…" : "MIDI Map", systemImage: "pianokeys")
-                    .font(.caption.weight(.medium))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(controller.midiLearningAction != nil ? .orange : (controller.showMainMIDIPanel ? .indigo : Color.white.opacity(0.14)))
-            .help("Configure MIDI Learn & hardware controller passthrough for overlay controls")
-
-            // Floating Mini-Overlay (sits on top of Fullscreen Mixxx without stealing focus)
-            Menu {
-                Button("Toggle Floating Mini-Overlay  ⇧⌘P") {
-                    controller.toggleFloatingOverlay()
+                DJPillButton(
+                    controller.midiLearningAction != nil ? "Learn…" : "MIDI",
+                    systemImage: "pianokeys",
+                    isActive: controller.midiLearningAction != nil || controller.showMainMIDIPanel,
+                    activeColor: controller.midiLearningAction != nil ? DJTheme.deck2Orange : DJTheme.masterPurple
+                ) {
+                    controller.showMainMIDIPanel.toggle()
                 }
-                Button("Float Mini-Overlay & Hide Full Window") {
-                    controller.enterCompactOverlayMode()
-                }
-                Divider()
-                Toggle("Pin Main Window Always On Top", isOn: $controller.isMainWindowPinned)
-            } label: {
-                Label(
-                    controller.isFloatingOverlayVisible ? "Overlay On" : "Float Overlay",
-                    systemImage: (controller.isFloatingOverlayVisible || controller.isMainWindowPinned) ? "pin.fill" : "pip.enter"
-                )
-                .font(.caption.weight(.medium))
-            } primaryAction: {
-                controller.toggleFloatingOverlay()
-            }
-            .menuStyle(.borderedButton)
-            .tint((controller.isFloatingOverlayVisible || controller.isMainWindowPinned) ? .purple : .secondary)
+                .help("MIDI Learn & Hardware Controller Passthrough")
 
-            // Master Blackout Panic Button (smooth 0.45s fade to/from black)
-            Button {
-                controller.isBlackoutActive.toggle()
-            } label: {
-                Label(controller.isBlackoutActive ? "BLACKOUT" : "Blackout", systemImage: controller.isBlackoutActive ? "moon.fill" : "moon")
-                    .font(.caption.weight(.bold))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(controller.isBlackoutActive ? .red : Color.white.opacity(0.14))
-            .help("Smoothly fade entire audience output to/from black (⌘B)")
-
-            // Output Window + External Monitor Picker
-            Button {
-                controller.openOutputWindow()
-            } label: {
-                Label("Output", systemImage: "rectangle.on.rectangle")
-                    .font(.caption.weight(.medium))
-            }
-            .buttonStyle(.bordered)
-
-            Menu {
-                Button("Toggle Fullscreen (Current Screen)  ⌘F") {
-                    controller.toggleOutputFullscreen()
-                }
-                Divider()
-                ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { idx, screen in
-                    Button("Fullscreen on Display \(idx + 1): \(screen.localizedName)") {
-                        controller.outputWindowController.enterBorderlessFullscreen(onScreen: screen)
+                DJPillButton(
+                    "HUD",
+                    systemImage: "gauge.with.dots.needle.67percent",
+                    isActive: controller.showTelemetryHUD,
+                    activeColor: DJTheme.emerald
+                ) {
+                    controller.showTelemetryHUD.toggle()
+                    if controller.showTelemetryHUD {
+                        controller.telemetryCacheMB = ProResTranscoder.currentCacheSizeMB()
                     }
                 }
-            } label: {
-                Label(controller.isOutputFullscreen ? "Exit Fullscreen" : "Fullscreen ⌘F", systemImage: controller.isOutputFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .font(.caption.weight(.semibold))
-            } primaryAction: {
-                controller.toggleOutputFullscreen()
+                .help("Soundcheck Telemetry HUD: FPS, MIDI Drift, Cache & Projector (⇧⌘H)")
             }
-            .menuStyle(.borderedButton)
-            .tint(.blue)
+
+            DJToolbarDivider()
+
+            // Right Cluster: Live Stage Output Controls (Float, Blackout, Output, Fullscreen)
+            HStack(spacing: 5) {
+                Menu {
+                    Button("Toggle Floating Mini-Overlay  ⇧⌘P") {
+                        controller.toggleFloatingOverlay()
+                    }
+                    Button("Float Mini-Overlay & Hide Full Window") {
+                        controller.enterCompactOverlayMode()
+                    }
+                    Divider()
+                    Button("Snap Overlay → Video Scratch (Center Strip)") {
+                        controller.snapOverlayToVideoScratchDock(.centerStrip)
+                    }
+                    Button("Snap Overlay → Video Scratch (Top Video Bay)") {
+                        controller.snapOverlayToVideoScratchDock(.topBay)
+                    }
+                    Divider()
+                    Toggle("Pin Main Window Always On Top", isOn: $controller.isMainWindowPinned)
+                } label: {
+                    let floatOn = controller.isFloatingOverlayVisible || controller.isMainWindowPinned
+                    HStack(spacing: 4) {
+                        Image(systemName: floatOn ? "pin.fill" : "pip.enter")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(controller.isFloatingOverlayVisible ? "Float On" : "Float")
+                            .font(.system(size: 10.5, weight: floatOn ? .bold : .medium))
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(floatOn ? DJTheme.masterPurple.opacity(0.75) : Color.white.opacity(0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(floatOn ? DJTheme.masterPurple : Color.white.opacity(0.11), lineWidth: 1)
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Floating Mini-Overlay over Fullscreen Mixxx (⇧⌘P)")
+
+                // Master Video Mix Recorder (1080p 60fps MP4 -> ~/Movies)
+                Menu {
+                    Button(controller.isRecordingMix ? "Stop Recording Video Mix  ⇧⌘R" : "Start Recording 1080p Video Mix  ⇧⌘R") {
+                        controller.toggleRecordMix()
+                    }
+                    Divider()
+                    Toggle("Include Audio Input (Mic / BlackHole)", isOn: $controller.recordIncludeAudio)
+                        .disabled(controller.isRecordingMix)
+                } label: {
+                    let recSecs = Int(controller.recordingElapsedSec)
+                    let recLabel = controller.isRecordingMix
+                        ? String(format: "REC %02d:%02d", recSecs / 60, recSecs % 60)
+                        : "REC"
+                    HStack(spacing: 4) {
+                        Image(systemName: controller.isRecordingMix ? "stop.circle.fill" : "record.circle")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(controller.isRecordingMix ? .white : DJTheme.liveRed)
+                        Text(recLabel)
+                            .font(.system(size: 10.5, weight: .bold, design: controller.isRecordingMix ? .monospaced : .default))
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(controller.isRecordingMix ? DJTheme.liveRed.opacity(0.88) : Color.white.opacity(0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(controller.isRecordingMix ? DJTheme.liveRed : Color.white.opacity(0.11), lineWidth: 1)
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Record Master 1080p 60fps Video Mix directly to ~/Movies (⇧⌘R)")
+
+                DJPillButton(
+                    controller.isBlackoutActive ? "BLACKOUT" : "Blackout",
+                    systemImage: controller.isBlackoutActive ? "moon.fill" : "moon",
+                    isActive: controller.isBlackoutActive,
+                    activeColor: DJTheme.liveRed
+                ) {
+                    controller.isBlackoutActive.toggle()
+                }
+                .help("Smooth 0.45s Master Blackout Fade (⌘B)")
+
+                DJPillButton("Output", systemImage: "rectangle.on.rectangle", isActive: false) {
+                    controller.openOutputWindow()
+                }
+                .help("Open dedicated Program Output window (⇧⌘O)")
+
+                Menu {
+                    Button("Toggle Fullscreen (Current Screen)  ⌘F") {
+                        controller.toggleOutputFullscreen()
+                    }
+                    Divider()
+                    ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { idx, screen in
+                        Button("Fullscreen on Display \(idx + 1): \(screen.localizedName)") {
+                            controller.outputWindowController.enterBorderlessFullscreen(onScreen: screen)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: controller.isOutputFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                            .font(.system(size: 10, weight: .bold))
+                        Text(controller.isOutputFullscreen ? "Exit FS" : "Fullscreen ⌘F")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: controller.isOutputFullscreen
+                                        ? [DJTheme.emerald, DJTheme.teal]
+                                        : [DJTheme.deck1Cyan.opacity(0.85), DJTheme.masterPurple.opacity(0.90)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                            )
+                    )
+                    .shadow(
+                        color: (controller.isOutputFullscreen ? DJTheme.emerald : DJTheme.deck1Cyan).opacity(0.35),
+                        radius: 6,
+                        x: 0,
+                        y: 1
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Send borderless Program Output to an external monitor or projector (⌘F)")
+            }
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .djRackSurface(cornerRadius: 10)
+    }
+
+    private var setupChecklistCard: some View {
+        let step1OK = !controller.connectedMIDINames.isEmpty
+        let step2OK = controller.bridgeInstalled
+        let step3OK = controller.skinInstalled
+        let step4OK = controller.indexedVideoCount > 0
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("Quick Booth Setup Checklist", systemImage: "checklist")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button("Refresh") {
+                    controller.refreshSetupChecklistStatus()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(DJTheme.deck1Cyan)
+                Button("Dismiss") {
+                    controller.dismissSetupChecklist()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 8) {
+                checklistStepPill(num: "1", title: "IAC Driver Online", done: step1OK, actionTitle: "Audio MIDI Setup") {
+                    controller.openAudioMIDISetup()
+                }
+                checklistStepPill(num: "2", title: "Mixxx Bridge", done: step2OK, actionTitle: "Install Bridge") {
+                    controller.installMixxxBridge()
+                }
+                checklistStepPill(num: "3", title: "Video Scratch Skin", done: step3OK, actionTitle: "Install Skin") {
+                    controller.installMixxxVideoScratchSkin()
+                }
+                checklistStepPill(num: "4", title: "Music Video Folder", done: step4OK, actionTitle: "Add Folder") {
+                    controller.videoIndex.promptAndAddFolder()
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .djRackSurface(cornerRadius: 8)
+    }
+
+    private func checklistStepPill(num: String, title: String, done: Bool, actionTitle: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: done ? "checkmark.circle.fill" : "\(num).circle")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(done ? DJTheme.emerald : DJTheme.deck2Orange)
+            Text(title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(done ? Color.white.opacity(0.75) : .white)
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            if !done {
+                DJPillButton(actionTitle, isActive: true, activeColor: DJTheme.deck1Cyan, compact: true, action: action)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity)
+        .background(DJTheme.wellBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(done ? DJTheme.emerald.opacity(0.35) : Color.white.opacity(0.10), lineWidth: 1)
+        )
     }
 
     private var telemetryHUDStrip: some View {
@@ -1292,18 +1802,15 @@ public struct ControlWindowView: View {
 
     private var autoLoadPillTitle: String {
         if controller.isIndexingVideos {
-            return "Indexing videos…"
-        }
-        if controller.indexedVideoCount > 0 && !controller.dbNeedsAuthorization {
-            return "Auto-Load: \(controller.indexedVideoCount) videos + DB"
+            return "Scanning…"
         }
         if controller.indexedVideoCount > 0 {
-            return "Auto-Load: \(controller.indexedVideoCount) videos"
+            return "\(controller.indexedVideoCount) vids"
         }
         if controller.dbNeedsAuthorization {
-            return "Set Video Folder / DB Access"
+            return "Add Videos"
         }
-        return controller.dbStatusText
+        return controller.dbPath != nil ? "Mixxx DB" : "Add Videos"
     }
 
     // MARK: Resizable 3-Monitor Preview Row (Deck 1 | Master Program | Deck 2)
@@ -1356,12 +1863,22 @@ public struct ControlWindowView: View {
         HStack(spacing: 12) {
             DeckStripView(
                 deckNumber: 1,
-                accent: .cyan,
+                accent: DJTheme.deck1Cyan,
                 metadata: controller.deck1Meta,
                 syncState: controller.uiSnapshot.deck1,
+                eqReactive: controller.eqReactiveEnabled,
+                filterLinked: controller.linkFilterToFX,
+                isTrackLinked: controller.deck1TrackLinked,
+                hasTrackFingerprint: controller.deck1LastFingerprint != nil,
+                showTrim: $controller.showDeck1Trim,
+                zoom: $controller.deck1Zoom,
+                brightness: $controller.deck1Brightness,
+                contrast: $controller.deck1Contrast,
                 isDropTargeted: $controller.deck1DropTargeted,
                 onDropURL: { url in controller.loadVideo(url: url, onDeck: 1) },
                 onPickFile: { controller.openFilePicker(forDeck: 1) },
+                onToggleLinkTrack: { controller.toggleLinkCurrentTrackVideo(deck: 1) },
+                onResetTrim: { controller.resetDeckTrim(1) },
                 onScrub: { pos in controller.manualScrub(deck: 1, normalized01: pos) },
                 onTogglePlay: { controller.manualTogglePlay(deck: 1) },
                 onVolumeChange: { v in controller.manualSetVolume(deck: 1, volume: v) }
@@ -1369,12 +1886,22 @@ public struct ControlWindowView: View {
 
             DeckStripView(
                 deckNumber: 2,
-                accent: .orange,
+                accent: DJTheme.deck2Orange,
                 metadata: controller.deck2Meta,
                 syncState: controller.uiSnapshot.deck2,
+                eqReactive: controller.eqReactiveEnabled,
+                filterLinked: controller.linkFilterToFX,
+                isTrackLinked: controller.deck2TrackLinked,
+                hasTrackFingerprint: controller.deck2LastFingerprint != nil,
+                showTrim: $controller.showDeck2Trim,
+                zoom: $controller.deck2Zoom,
+                brightness: $controller.deck2Brightness,
+                contrast: $controller.deck2Contrast,
                 isDropTargeted: $controller.deck2DropTargeted,
                 onDropURL: { url in controller.loadVideo(url: url, onDeck: 2) },
                 onPickFile: { controller.openFilePicker(forDeck: 2) },
+                onToggleLinkTrack: { controller.toggleLinkCurrentTrackVideo(deck: 2) },
+                onResetTrim: { controller.resetDeckTrim(2) },
                 onScrub: { pos in controller.manualScrub(deck: 2, normalized01: pos) },
                 onTogglePlay: { controller.manualTogglePlay(deck: 2) },
                 onVolumeChange: { v in controller.manualSetVolume(deck: 2, volume: v) }
@@ -1382,248 +1909,293 @@ public struct ControlWindowView: View {
         }
     }
 
-    // MARK: Master Crossfader, Transitions & FX Bar
+    // MARK: Master Crossfader, Transitions & FX Console Rack
 
     private var crossfaderBar: some View {
-        VStack(spacing: 8) {
+        let fxAccent = controller.isEditingDeck2FX ? DJTheme.deck2Orange : DJTheme.deck1Cyan
+        return VStack(spacing: 9) {
+            // Row 1: TRANSITION Rack Module
             HStack(spacing: 10) {
-                // Prev / Grouped 25-transition picker / Next
-                HStack(spacing: 3) {
-                    Button {
+                Text("TRANSITION")
+                    .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                    .foregroundStyle(DJTheme.masterPurple.opacity(0.95))
+                    .frame(width: 68, alignment: .leading)
+
+                HStack(spacing: 4) {
+                    DJStepperButton(systemImage: "chevron.left") {
                         controller.cycleTransition(step: -1)
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.caption2.weight(.bold))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                     .help("Previous Transition (⌘[)")
 
                     TransitionPickerMenu(controller: controller, compact: false)
 
-                    Button {
+                    DJStepperButton(systemImage: "chevron.right") {
                         controller.cycleTransition(step: 1)
-                    } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.bold))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                     .help("Next Transition (⌘])")
                 }
 
                 if controller.selectedTransition == .random {
-                    Button {
+                    DJPillButton("Roll", systemImage: "dice.fill", isActive: true, activeColor: DJTheme.masterPurple, compact: true) {
                         controller.rollRandomTransition()
-                    } label: {
-                        Label("Roll", systemImage: "dice.fill")
-                            .font(.caption2.weight(.medium))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
 
-                // Transition Parameter slider
+                // Transition Parameter hardware slider
                 HStack(spacing: 6) {
                     Text(controller.activeTransition.paramLabel)
-                        .font(.caption2.weight(.medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(minWidth: 52, alignment: .trailing)
-                    Slider(
+                        .frame(minWidth: 50, alignment: .trailing)
+                    DJCompactSlider(
                         value: Binding(
                             get: { Double(controller.transitionParam) },
                             set: { controller.transitionParam = Float($0) }
                         ),
-                        in: 0.0...1.0
+                        in: 0.0...1.0,
+                        accent: DJTheme.masterPurple
                     )
-                    .frame(width: 100)
-                    .tint(.purple)
+                    .frame(width: 108)
                 }
 
                 Spacer()
 
-                // Prominent 1-Click Channel Mixer Faders -> Video Link Toggle
-                Button {
-                    controller.respectChannelVolumes.toggle()
-                } label: {
-                    Label(
-                        controller.respectChannelVolumes ? "Channel Faders: Linked" : "Channel Faders: Off",
-                        systemImage: controller.respectChannelVolumes ? "slider.vertical.3" : "link.badge.plus"
-                    )
-                    .font(.caption.weight(.semibold))
+                // 1-Click Auto-Video Crossfade (2s / 3s / 4s smooth glide)
+                HStack(spacing: 3) {
+                    DJPillButton(
+                        controller.isAutoCrossfading ? "Gliding…" : "Auto XF \(Int(controller.autoCrossfadeDurationSec))s",
+                        systemImage: "arrow.left.arrow.right",
+                        isActive: controller.isAutoCrossfading,
+                        activeColor: DJTheme.masterPurple,
+                        compact: true
+                    ) {
+                        controller.triggerAutoCrossfade()
+                    }
+                    .help("Smoothly glide video crossfader to the opposite deck (⇧⌘X)")
+
+                    DJPillButton(
+                        controller.autoCrossfadeDurationSec == 2 ? "2s" : (controller.autoCrossfadeDurationSec == 4 ? "4s" : "3s"),
+                        isActive: false,
+                        compact: true
+                    ) {
+                        controller.autoCrossfadeDurationSec = (controller.autoCrossfadeDurationSec == 2 ? 3 : (controller.autoCrossfadeDurationSec == 3 ? 4 : 2))
+                    }
+                    .help("Cycle Auto-Crossfade duration (2s / 3s / 4s)")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.respectChannelVolumes ? .green.opacity(0.8) : Color.white.opacity(0.14))
-                .controlSize(.small)
+
+                // Prominent 1-Click Channel Mixer Faders -> Video Link Toggle
+                DJPillButton(
+                    controller.respectChannelVolumes ? "Channel Faders: Linked" : "Crossfader Only",
+                    systemImage: controller.respectChannelVolumes ? "slider.vertical.3" : "link.badge.plus",
+                    isActive: controller.respectChannelVolumes,
+                    activeColor: DJTheme.emerald
+                ) {
+                    controller.respectChannelVolumes.toggle()
+                }
                 .help("Link Mixxx Deck 1 & Deck 2 volume faders to video fade & upfader transitions (⌘L)")
 
-                Text(String(format: "XF: %+.2f", controller.uiSnapshot.crossfader))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                Text(String(format: "XF %+.2f", controller.uiSnapshot.crossfader))
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(abs(controller.uiSnapshot.crossfader) < 0.03 ? .secondary : (controller.uiSnapshot.crossfader < 0 ? DJTheme.deck1Cyan : DJTheme.deck2Orange))
                     .frame(width: 64, alignment: .trailing)
             }
 
-            // Dedicated Video FX Row (Per-Deck D1/D2 or Linked + 11 FX + Wet + Param + Filter & EQ Reactivity)
+            Rectangle()
+                .fill(Color.white.opacity(0.06))
+                .frame(height: 1)
+
+            // Row 2: VIDEO FX Rack Module (Link / D1 / D2 + 11 FX + Wet + Param + EQ & Filter Reactivity)
             HStack(spacing: 8) {
-                // Per-Deck FX Scope: Link (Both) / D1 / D2
+                Text("VIDEO FX")
+                    .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                    .foregroundStyle(fxAccent.opacity(0.95))
+                    .frame(width: 68, alignment: .leading)
+
+                // Segmented Link / D1 / D2 hardware housing
                 HStack(spacing: 2) {
-                    Button("Link") {
+                    segButton("LINK", active: controller.linkDeckFX, color: DJTheme.masterPurple) {
                         controller.linkDeckFX = true
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(controller.linkDeckFX ? .purple : Color.white.opacity(0.12))
-                    .controlSize(.small)
-
-                    Button("D1") {
+                    segButton("D1", active: !controller.linkDeckFX && controller.selectedFXEditDeck == 1, color: DJTheme.deck1Cyan) {
                         controller.linkDeckFX = false
                         controller.selectedFXEditDeck = 1
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 1) ? .cyan : Color.white.opacity(0.12))
-                    .controlSize(.small)
-
-                    Button("D2") {
+                    segButton("D2", active: !controller.linkDeckFX && controller.selectedFXEditDeck == 2, color: DJTheme.deck2Orange) {
                         controller.linkDeckFX = false
                         controller.selectedFXEditDeck = 2
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 2) ? .orange : Color.white.opacity(0.12))
-                    .controlSize(.small)
                 }
+                .padding(2)
+                .background(DJTheme.wellBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.75))
                 .help("Apply one linked FX to both decks, or run independent FX on Deck 1 and Deck 2")
 
-                HStack(spacing: 3) {
-                    Button {
+                HStack(spacing: 4) {
+                    DJStepperButton(systemImage: "chevron.left") {
                         controller.cycleFX(step: -1)
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.caption2.weight(.bold))
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
 
-                    Picker("FX", selection: Binding(
-                        get: { controller.activeEditFXMode },
-                        set: { controller.activeEditFXMode = $0 }
-                    )) {
+                    Menu {
                         ForEach(VideoFXMode.allCases) { fx in
-                            Text("FX: \(fx.label)").tag(fx)
+                            Button {
+                                controller.activeEditFXMode = fx
+                            } label: {
+                                HStack {
+                                    Text(fx.label)
+                                    if controller.activeEditFXMode == fx { Image(systemName: "checkmark") }
+                                }
+                            }
                         }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(width: 138)
-
-                    Button {
-                        controller.cycleFX(step: 1)
                     } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.bold))
+                        HStack(spacing: 5) {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(controller.activeEditFXMode == .off ? .secondary : fxAccent)
+                            Text(controller.activeEditFXMode.label)
+                                .font(.system(size: 11, weight: .semibold))
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 8, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4.5)
+                        .frame(width: 128)
+                        .background(DJTheme.wellBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(controller.activeEditFXMode == .off ? Color.white.opacity(0.12) : fxAccent.opacity(0.65), lineWidth: 1)
+                        )
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+
+                    DJStepperButton(systemImage: "chevron.right") {
+                        controller.cycleFX(step: 1)
+                    }
                 }
 
-                Button {
+                DJPillButton(
+                    controller.activeEditFXMode == .off ? "OFF" : "ON",
+                    isActive: controller.activeEditFXMode != .off,
+                    activeColor: fxAccent,
+                    compact: true
+                ) {
                     controller.toggleFXEnabled()
-                } label: {
-                    Text(controller.activeEditFXMode == .off ? "FX Off" : "FX On")
-                        .font(.caption2.weight(.bold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.activeEditFXMode == .off ? Color.white.opacity(0.14) : (controller.isEditingDeck2FX ? .orange : .cyan))
-                .controlSize(.small)
 
-                // FX Amount (Wet) Slider
+                // FX Wet Slider
                 HStack(spacing: 5) {
                     Text("Wet \(Int(controller.activeEditFXAmount * 100))%")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(controller.isEditingDeck2FX ? .orange : .cyan)
-                        .frame(width: 54, alignment: .trailing)
-                    Slider(
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(fxAccent)
+                        .frame(width: 52, alignment: .trailing)
+                    DJCompactSlider(
                         value: Binding(
                             get: { Double(controller.activeEditFXAmount) },
                             set: { controller.activeEditFXAmount = Float($0) }
                         ),
-                        in: 0.0...1.0
+                        in: 0.0...1.0,
+                        accent: fxAccent
                     )
-                    .frame(width: 94)
-                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
+                    .frame(width: 88)
                 }
 
-                // FX Secondary Param Slider
+                // FX Param Slider
                 HStack(spacing: 5) {
                     Text(controller.activeEditFXMode.paramLabel)
-                        .font(.caption2.weight(.medium))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .frame(minWidth: 52, alignment: .trailing)
-                    Slider(
+                        .frame(minWidth: 46, alignment: .trailing)
+                    DJCompactSlider(
                         value: Binding(
                             get: { Double(controller.activeEditFXParam) },
                             set: { controller.activeEditFXParam = Float($0) }
                         ),
-                        in: 0.0...1.0
+                        in: 0.0...1.0,
+                        accent: fxAccent
                     )
-                    .frame(width: 94)
-                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
+                    .frame(width: 88)
                 }
 
                 Spacer()
 
-                Button {
-                    controller.eqReactiveEnabled.toggle()
-                } label: {
-                    Label(
-                        controller.eqReactiveEnabled ? "EQ → Video: ON" : "EQ → Video: OFF",
-                        systemImage: "slider.horizontal.below.square.filled.and.square"
-                    )
-                    .font(.caption2.weight(.semibold))
+                DJPillButton(
+                    "BPM Sync",
+                    systemImage: "metronome.fill",
+                    isActive: controller.beatSyncFXEnabled,
+                    activeColor: DJTheme.masterPurple,
+                    compact: true
+                ) {
+                    controller.beatSyncFXEnabled.toggle()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.eqReactiveEnabled ? .pink : Color.white.opacity(0.14))
-                .controlSize(.small)
+                .help("Lock Strobe, Strobe Cut, Beat Zoom, and Kaleidoscope directly to Mixxx's live beat clock")
+
+                DJPillButton(
+                    "EQ → Video",
+                    systemImage: "slider.horizontal.below.square.filled.and.square",
+                    isActive: controller.eqReactiveEnabled,
+                    activeColor: DJTheme.pink,
+                    compact: true
+                ) {
+                    controller.eqReactiveEnabled.toggle()
+                }
                 .help("Drive Bass punch zoom, Mid saturation, and High contrast directly from Mixxx's 3-band EQ knobs")
 
-                Button {
+                DJPillButton(
+                    "Filter → FX",
+                    systemImage: "dial.medium.fill",
+                    isActive: controller.linkFilterToFX,
+                    activeColor: DJTheme.teal,
+                    compact: true
+                ) {
                     controller.linkFilterToFX.toggle()
-                } label: {
-                    Label(
-                        controller.linkFilterToFX ? "Filter → FX: ON" : "Filter → FX: OFF",
-                        systemImage: "dial.medium.fill"
-                    )
-                    .font(.caption2.weight(.semibold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.linkFilterToFX ? .teal : Color.white.opacity(0.14))
-                .controlSize(.small)
                 .help("When ON, Mixxx QuickEffect Filter knobs dynamically drive FX Wet intensity")
             }
 
+            // Row 3: Hardware DJ Crossfader
             HStack(spacing: 12) {
                 Text("DECK 1")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.cyan)
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .foregroundStyle(DJTheme.deck1Cyan)
+                    .frame(width: 48, alignment: .leading)
 
-                Slider(
-                    value: Binding(
-                        get: { Double(controller.uiSnapshot.crossfader) },
-                        set: { controller.manualSetCrossfader(Float($0)) }
-                    ),
-                    in: -1.0...1.0
-                )
-                .tint(.purple)
+                DJHardwareCrossfader(value: controller.uiSnapshot.crossfader) { newVal in
+                    controller.manualSetCrossfader(newVal)
+                }
+                .help("Drag to mix between Deck 1 & Deck 2 (double-click to center)")
 
                 Text("DECK 2")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.orange)
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .foregroundStyle(DJTheme.deck2Orange)
+                    .frame(width: 48, alignment: .trailing)
             }
+            .padding(.top, 2)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .djRackSurface(cornerRadius: 10)
         .background(WindowAccessor { win in
             controller.registerMainWindow(win)
         })
+    }
+
+    private func segButton(_ title: String, active: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(active ? .white : .secondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(active ? color.opacity(0.85) : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -1670,13 +2242,27 @@ public struct TransitionPickerMenu: View {
                 }
             }
         } label: {
-            Label(buttonLabel, systemImage: controller.selectedTransition == .random ? "dice.fill" : "sparkles.rectangle.stack")
-                .font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
-                .lineLimit(1)
+            HStack(spacing: 5) {
+                Image(systemName: controller.selectedTransition == .random ? "dice.fill" : "sparkles.rectangle.stack")
+                    .font(.system(size: compact ? 9.5 : 10.5))
+                    .foregroundStyle(DJTheme.masterPurple)
+                Text(buttonLabel)
+                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4.5)
+            .frame(minWidth: compact ? 118 : 176, maxWidth: compact ? 150 : 210)
+            .background(DJTheme.wellBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(DJTheme.masterPurple.opacity(0.45), lineWidth: 1))
         }
-        .menuStyle(.borderedButton)
-        .controlSize(compact ? .mini : .regular)
-        .frame(minWidth: compact ? 118 : 170, maxWidth: compact ? 150 : 220)
+        .menuStyle(.borderlessButton)
+        .fixedSize()
     }
 
     private func transitionRow(_ t: TransitionType) -> some View {
@@ -1721,103 +2307,217 @@ private struct DeckStripView: View {
     let accent: Color
     let metadata: DeckDisplayMetadata
     let syncState: SingleDeckSyncState
+    let eqReactive: Bool
+    let filterLinked: Bool
+    let isTrackLinked: Bool
+    let hasTrackFingerprint: Bool
+    @Binding var showTrim: Bool
+    @Binding var zoom: Float
+    @Binding var brightness: Float
+    @Binding var contrast: Float
     @Binding var isDropTargeted: Bool
     let onDropURL: (URL) -> Void
     let onPickFile: () -> Void
+    let onToggleLinkTrack: () -> Void
+    let onResetTrim: () -> Void
     let onScrub: (Double) -> Void
     let onTogglePlay: () -> Void
     let onVolumeChange: (Float) -> Void
 
+    private var beatPulse: Double {
+        guard syncState.isPlaying, syncState.lastBeatTime > 0 else { return 0 }
+        return max(0.0, 1.0 - (CACurrentMediaTime() - syncState.lastBeatTime) / 0.22)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 9) {
+                // Hardware Play/Pause Transport Button with glowing active state
                 Button(action: onTogglePlay) {
                     Image(systemName: syncState.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .frame(width: 24, height: 24)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(syncState.isPlaying ? .black : .white.opacity(0.85))
+                        .frame(width: 30, height: 30)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    syncState.isPlaying
+                                        ? LinearGradient(colors: [accent, accent.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+                                        : LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(syncState.isPlaying ? Color.white.opacity(0.45) : Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                        .shadow(color: syncState.isPlaying ? accent.opacity(0.45) : .clear, radius: 6)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(syncState.isPlaying ? accent : Color.white.opacity(0.18))
+                .buttonStyle(.plain)
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(metadata.title)
-                        .font(.system(size: 12, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(metadata.title)
+                            .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                            .foregroundStyle(.white)
+
+                        // Live Beat Pulse LED
+                        Circle()
+                            .fill(beatPulse > 0.1 ? accent : Color.white.opacity(0.12))
+                            .frame(width: 6, height: 6)
+                            .shadow(color: beatPulse > 0.1 ? accent : .clear, radius: 4)
+                    }
                     HStack(spacing: 8) {
                         Text("\(formatTime(metadata.currentSeconds)) / \(formatTime(metadata.durationSeconds))")
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Text("RAM: \(metadata.cachedFrameCount)f")
-                            .font(.system(size: 10, design: .monospaced))
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(Color.white.opacity(0.62))
+                        Text("RAM \(metadata.cachedFrameCount)f")
+                            .font(.system(size: 9.5, design: .monospaced))
                             .foregroundStyle(.secondary)
                         if !metadata.frameDimensions.isEmpty {
                             Text(metadata.frameDimensions)
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(.green.opacity(0.85))
+                                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(DJTheme.emerald.opacity(0.9))
                         }
                     }
                 }
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 cacheBadge
 
-                Button("Load…", action: onPickFile)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                // Remember Video for Current Mixxx Audio Track
+                DJPillButton(
+                    isTrackLinked ? "Linked" : "",
+                    systemImage: isTrackLinked ? "link" : "link.badge.plus",
+                    isActive: isTrackLinked,
+                    activeColor: DJTheme.emerald,
+                    compact: true,
+                    action: onToggleLinkTrack
+                )
+                .help(hasTrackFingerprint ? "Remember this video permanently for the active Mixxx audio track" : "Load a track in Mixxx Deck \(deckNumber) to pair a custom video")
+
+                // Per-Deck Crop/Zoom & Brightness/Contrast Trim Toggle
+                let trimModified = (zoom > 1.01 || abs(brightness) > 0.01 || abs(contrast - 1.0) > 0.01)
+                DJPillButton(
+                    "",
+                    systemImage: "crop",
+                    isActive: showTrim || trimModified,
+                    activeColor: accent,
+                    compact: true
+                ) {
+                    showTrim.toggle()
+                }
+                .help("Per-deck Crop/Zoom (kill black bars) & Brightness/Contrast trim")
+
+                DJPillButton("Load…", isActive: false, compact: true, action: onPickFile)
             }
 
-            // Interactive scrub bar (mirrors 14-bit Mixxx playposition; also draggable standalone)
-            Slider(
-                value: Binding(
-                    get: { syncState.normalizedPosition },
-                    set: { onScrub($0) }
-                ),
-                in: 0.0...1.0
-            )
-            .tint(accent)
+            if showTrim {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Text(String(format: "Zoom %.2fx", zoom))
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(zoom > 1.01 ? accent : .secondary)
+                            .frame(width: 60, alignment: .leading)
+                        DJCompactSlider(
+                            value: Binding(get: { Double(zoom) }, set: { zoom = Float($0) }),
+                            in: 1.0...1.60,
+                            accent: accent,
+                            height: 11
+                        )
+                        .frame(width: 72)
+                        DJPillButton("1.34x", isActive: abs(zoom - 1.34) < 0.03, activeColor: accent, compact: true) {
+                            zoom = abs(zoom - 1.34) < 0.03 ? 1.0 : 1.34
+                        }
+                        .help("1-click crop to remove baked-in cinema / 4:3 letterbox bars")
+                    }
 
+                    HStack(spacing: 4) {
+                        Text("Bri")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        DJCompactSlider(
+                            value: Binding(get: { Double(brightness) }, set: { brightness = Float($0) }),
+                            in: -0.35...0.35,
+                            accent: accent,
+                            height: 11
+                        )
+                        .frame(width: 58)
+                    }
+
+                    HStack(spacing: 4) {
+                        Text("Con")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        DJCompactSlider(
+                            value: Binding(get: { Double(contrast) }, set: { contrast = Float($0) }),
+                            in: 0.65...1.50,
+                            accent: accent,
+                            height: 11
+                        )
+                        .frame(width: 58)
+                    }
+
+                    Spacer(minLength: 2)
+
+                    DJPillButton("Reset", isActive: false, compact: true, action: onResetTrim)
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(DJTheme.wellBg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+
+            // Sleek neon DJ timeline scrub bar
+            DJScrubBar(progress: syncState.normalizedPosition, accent: accent, onScrub: onScrub)
+
+            // Bottom Deck Telemetry Row: Channel Fader | Mini 3-Band EQ Bars | Bipolar Filter Gauge | Rate
             HStack(spacing: 10) {
                 Image(systemName: "speaker.wave.2.fill")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Slider(
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(accent.opacity(0.85))
+                DJCompactSlider(
                     value: Binding(
                         get: { Double(syncState.volume) },
                         set: { onVolumeChange(Float($0)) }
                     ),
-                    in: 0.0...1.0
+                    in: 0.0...1.0,
+                    accent: accent,
+                    height: 12
                 )
-                .frame(width: 90)
-                .tint(accent.opacity(0.75))
+                .frame(width: 84)
 
                 Spacer()
 
-                Text(String(format: "Rate %.2fx", syncState.rateRatio))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                DJMiniEQMeter(
+                    low: syncState.eqLow,
+                    mid: syncState.eqMid,
+                    high: syncState.eqHigh,
+                    accent: accent,
+                    eqReactive: eqReactive
+                )
 
-                Text(String(format: "Filter %.0f%%", (syncState.filterKnob - 0.5) * 200.0))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                DJBipolarFilterGauge(filter: syncState.filterKnob, linked: filterLinked)
+
+                Text(String(format: "%.2fx", syncState.rateRatio))
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(abs(syncState.rateRatio - 1.0) > 0.005 ? accent : .secondary)
+                    .frame(width: 36, alignment: .trailing)
             }
 
             if let note = metadata.statusNote, !note.isEmpty {
                 Text(note)
                     .font(.system(size: 10))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(DJTheme.deck2Orange)
                     .lineLimit(2)
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(isDropTargeted ? accent.opacity(0.16) : Color.white.opacity(0.05))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(isDropTargeted ? accent : Color.white.opacity(0.10), lineWidth: isDropTargeted ? 2 : 1)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .djRackSurface(
+            cornerRadius: 10,
+            accentGlow: isDropTargeted ? accent : (syncState.isPlaying ? accent : nil),
+            glowStrength: isDropTargeted ? 1.0 : (syncState.isPlaying ? (0.15 + beatPulse * 0.45) : 0.0)
         )
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             guard let first = providers.first else { return false }

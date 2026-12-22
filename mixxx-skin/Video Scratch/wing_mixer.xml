@@ -1,0 +1,303 @@
+<!DOCTYPE template>
+<!--
+  Desk Mixer Side Wing (Deck 1 or Deck 2): EQ High/Mid/Low + Kills + Filter + Gain + PFL + Channel Volume Fader
+  Variables: chanNum, WingId, AccentLabel
+-->
+<Template>
+  <SetVariable name="group">[Channel<Variable name="chanNum"/>]</SetVariable>
+  <SetVariable name="eqUnit">[EqualizerRack1_[Channel<Variable name="chanNum"/>]]</SetVariable>
+  <SetVariable name="eqFx">[EqualizerRack1_[Channel<Variable name="chanNum"/>]_Effect1]</SetVariable>
+  <SetVariable name="qfx">[QuickEffectRack1_[Channel<Variable name="chanNum"/>]]</SetVariable>
+
+  <WidgetGroup>
+    <ObjectName><Variable name="WingId"/></ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Wing Header -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,20f</Size>
+        <Children>
+          <Label>
+            <ObjectName><Variable name="WingId"/>Header</ObjectName>
+            <Text><Variable name="AccentLabel"/></Text>
+            <Size>1me,18f</Size>
+            <Alignment>left</Alignment>
+          </Label>
+          <PushButton>
+            <ObjectName>PflButton</ObjectName>
+            <TooltipId>pfl</TooltipId>
+            <Size>40f,18f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>PFL</Text></State>
+            <State><Number>1</Number><Text>PFL</Text></State>
+            <Connection>
+              <ConfigKey><Variable name="group"/>,pfl</ConfigKey>
+              <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+          </PushButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Main Mixer Body: EQ & Filter Knobs Grid + Channel Volume Fader -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+
+          <!-- Knobs Matrix: Row 1 (HIGH / MID / LOW) + Row 2 (FILTER / GAIN) -->
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+
+              <!-- 3-Band EQ Row: HIGH / MID / LOW -->
+              <WidgetGroup>
+                <Layout>horizontal</Layout>
+                <Size>1me,74f</Size>
+                <Children>
+
+                  <!-- HIGH -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <Label><ObjectName>KnobCaption</ObjectName><Text>HIGH</Text><Size>1me,13f</Size><Alignment>center</Alignment></Label>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>1me,34f</Size>
+                        <Children>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                          <EffectParameterKnobComposed>
+                            <Size>34f,30f</Size>
+                            <Knob>skins:Tango/knobs_sliders/knob_white.svg</Knob>
+                            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                            <MinAngle>-135</MinAngle>
+                            <MaxAngle>135</MaxAngle>
+                            <KnobCenterYOffset>2.0</KnobCenterYOffset>
+                            <EffectUnitGroup><Variable name="eqUnit"/></EffectUnitGroup>
+                            <Effect>1</Effect>
+                            <EffectParameter>3</EffectParameter>
+                            <Connection><ConfigKey><Variable name="eqFx"/>,parameter3</ConfigKey></Connection>
+                          </EffectParameterKnobComposed>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                      <PushButton>
+                        <ObjectName>EqKillBtn</ObjectName>
+                        <Size>1me,18f</Size>
+                        <NumberStates>2</NumberStates>
+                        <State><Number>0</Number><Text>KILL</Text></State>
+                        <State><Number>1</Number><Text>KILL</Text></State>
+                        <Connection>
+                          <ConfigKey><Variable name="eqFx"/>,button_parameter3</ConfigKey>
+                          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+                          <ButtonState>LeftButton</ButtonState>
+                        </Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+
+                  <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+                  <!-- MID -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <Label><ObjectName>KnobCaption</ObjectName><Text>MID</Text><Size>1me,13f</Size><Alignment>center</Alignment></Label>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>1me,34f</Size>
+                        <Children>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                          <EffectParameterKnobComposed>
+                            <Size>34f,30f</Size>
+                            <Knob>skins:Tango/knobs_sliders/knob_white.svg</Knob>
+                            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                            <MinAngle>-135</MinAngle>
+                            <MaxAngle>135</MaxAngle>
+                            <KnobCenterYOffset>2.0</KnobCenterYOffset>
+                            <EffectUnitGroup><Variable name="eqUnit"/></EffectUnitGroup>
+                            <Effect>1</Effect>
+                            <EffectParameter>2</EffectParameter>
+                            <Connection><ConfigKey><Variable name="eqFx"/>,parameter2</ConfigKey></Connection>
+                          </EffectParameterKnobComposed>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                      <PushButton>
+                        <ObjectName>EqKillBtn</ObjectName>
+                        <Size>1me,18f</Size>
+                        <NumberStates>2</NumberStates>
+                        <State><Number>0</Number><Text>KILL</Text></State>
+                        <State><Number>1</Number><Text>KILL</Text></State>
+                        <Connection>
+                          <ConfigKey><Variable name="eqFx"/>,button_parameter2</ConfigKey>
+                          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+                          <ButtonState>LeftButton</ButtonState>
+                        </Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+
+                  <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+                  <!-- LOW -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <Label><ObjectName>KnobCaption</ObjectName><Text>LOW</Text><Size>1me,13f</Size><Alignment>center</Alignment></Label>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>1me,34f</Size>
+                        <Children>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                          <EffectParameterKnobComposed>
+                            <Size>34f,30f</Size>
+                            <Knob>skins:Tango/knobs_sliders/knob_white.svg</Knob>
+                            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                            <MinAngle>-135</MinAngle>
+                            <MaxAngle>135</MaxAngle>
+                            <KnobCenterYOffset>2.0</KnobCenterYOffset>
+                            <EffectUnitGroup><Variable name="eqUnit"/></EffectUnitGroup>
+                            <Effect>1</Effect>
+                            <EffectParameter>1</EffectParameter>
+                            <Connection><ConfigKey><Variable name="eqFx"/>,parameter1</ConfigKey></Connection>
+                          </EffectParameterKnobComposed>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                      <PushButton>
+                        <ObjectName>EqKillBtn</ObjectName>
+                        <Size>1me,18f</Size>
+                        <NumberStates>2</NumberStates>
+                        <State><Number>0</Number><Text>KILL</Text></State>
+                        <State><Number>1</Number><Text>KILL</Text></State>
+                        <Connection>
+                          <ConfigKey><Variable name="eqFx"/>,button_parameter1</ConfigKey>
+                          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+                          <ButtonState>LeftButton</ButtonState>
+                        </Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+
+                </Children>
+              </WidgetGroup>
+
+              <WidgetGroup><Size>1f,6f</Size></WidgetGroup>
+
+              <!-- Filter + Gain Row -->
+              <WidgetGroup>
+                <Layout>horizontal</Layout>
+                <Size>1me,68f</Size>
+                <Children>
+
+                  <!-- QuickEffect FILTER -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <Label><ObjectName>KnobCaptionCyan</ObjectName><Text>FILTER</Text><Size>1me,13f</Size><Alignment>center</Alignment></Label>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>1me,34f</Size>
+                        <Children>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                          <KnobComposed>
+                            <TooltipId>QuickEffectRack_super1</TooltipId>
+                            <Size>34f,30f</Size>
+                            <Knob>skins:Tango/knobs_sliders/knob_blue.svg</Knob>
+                            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                            <MinAngle>-135</MinAngle>
+                            <MaxAngle>135</MaxAngle>
+                            <KnobCenterYOffset>2.0</KnobCenterYOffset>
+                            <Connection><ConfigKey><Variable name="qfx"/>,super1</ConfigKey></Connection>
+                          </KnobComposed>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                      <PushButton>
+                        <ObjectName>FilterEnableBtn</ObjectName>
+                        <Size>1me,18f</Size>
+                        <NumberStates>2</NumberStates>
+                        <State><Number>0</Number><Text>OFF</Text></State>
+                        <State><Number>1</Number><Text>ON</Text></State>
+                        <Connection>
+                          <ConfigKey><Variable name="qfx"/>,enabled</ConfigKey>
+                          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+                          <ButtonState>LeftButton</ButtonState>
+                        </Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+
+                  <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+                  <!-- Pre-Gain Trim -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,f</SizePolicy>
+                    <Children>
+                      <Label><ObjectName>KnobCaption</ObjectName><Text>GAIN</Text><Size>1me,13f</Size><Alignment>center</Alignment></Label>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>1me,34f</Size>
+                        <Children>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                          <KnobComposed>
+                            <TooltipId>pregain</TooltipId>
+                            <Size>34f,30f</Size>
+                            <Knob>skins:Tango/knobs_sliders/knob_yellow.svg</Knob>
+                            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                            <MinAngle>-135</MinAngle>
+                            <MaxAngle>135</MaxAngle>
+                            <KnobCenterYOffset>2.0</KnobCenterYOffset>
+                            <Connection><ConfigKey><Variable name="group"/>,pregain</ConfigKey></Connection>
+                          </KnobComposed>
+                          <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                        </Children>
+                      </WidgetGroup>
+                      <Label><ObjectName>KnobCaption</ObjectName><Text>TRIM</Text><Size>1me,18f</Size><Alignment>center</Alignment></Label>
+                    </Children>
+                  </WidgetGroup>
+
+                </Children>
+              </WidgetGroup>
+
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+          <!-- Channel Volume Upfader -->
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <Size>38f,-1me</Size>
+            <Children>
+              <Label><ObjectName>KnobCaption</ObjectName><Text>VOL</Text><Size>38f,13f</Size><Alignment>center</Alignment></Label>
+              <SliderComposed>
+                <ObjectName>WingVolSlider</ObjectName>
+                <TooltipId>channel_volume</TooltipId>
+                <Size>38f,-1me</Size>
+                <Handle scalemode="STRETCH_ASPECT">skin:graphics/pitch_handle.svg</Handle>
+                <Slider scalemode="STRETCH">skin:graphics/pitch_scale.svg</Slider>
+                <Horizontal>false</Horizontal>
+                <Connection><ConfigKey><Variable name="group"/>,volume</ConfigKey></Connection>
+              </SliderComposed>
+            </Children>
+          </WidgetGroup>
+
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

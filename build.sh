@@ -34,6 +34,10 @@ if [[ -d "$ROOT_DIR/mixxx-bridge" ]]; then
     cp -R "$ROOT_DIR/mixxx-bridge" "$APP_BUNDLE/Contents/Resources/mixxx-bridge"
 fi
 
+if [[ -d "$ROOT_DIR/mixxx-skin" ]]; then
+    cp -R "$ROOT_DIR/mixxx-skin" "$APP_BUNDLE/Contents/Resources/mixxx-skin"
+fi
+
 cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -48,7 +52,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.4.0</string>
+    <string>0.5.0</string>
     <key>CFBundleExecutable</key>
     <string>MixxxVision</string>
     <key>CFBundlePackageType</key>
@@ -57,6 +61,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
     <string>AppIcon</string>
     <key>NSCameraUsageDescription</key>
     <string>MixxxVision uses your camera or capture card when you enable the Live Camera / Crowd Cam overlay.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>MixxxVision uses your selected audio input (e.g., BlackHole or DJ mixer interface) only when you enable Include Audio while recording a video mix.</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>

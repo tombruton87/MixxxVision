@@ -210,6 +210,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
     case vjLoopPad3
     case vjLoopPad4
     case toggleEQReactive
+    case autoCrossfade
+    case toggleRecordMix
 
     public var id: String { rawValue }
 
@@ -238,6 +240,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .vjLoopPad3: return "VJ Loop Pad 3"
         case .vjLoopPad4: return "VJ Loop Pad 4"
         case .toggleEQReactive: return "Toggle EQ → Video FX"
+        case .autoCrossfade: return "Auto Video Crossfade"
+        case .toggleRecordMix: return "Record Video Mix (REC)"
         }
     }
 
@@ -276,6 +280,8 @@ public enum MIDIControlAction: String, CaseIterable, Identifiable, Codable, Send
         case .vjLoopPad3: return 40
         case .vjLoopPad4: return 41
         case .toggleEQReactive: return 42
+        case .autoCrossfade: return 43
+        case .toggleRecordMix: return 44
         }
     }
 }
@@ -345,6 +351,8 @@ public struct SingleDeckSyncState: Sendable {
     public var eqHigh: Float = 0.5
     public var beatActive: Bool = false
     public var lastBeatTime: CFTimeInterval = 0
+    public var beatIntervalSec: Double = 0.5      // Measured live beat period (default 120 BPM)
+    public var beatCount: Int = 0
 }
 
 /// Procedural GPU fallback visualizer displayed when an audio-only track (no video file) is playing.
@@ -383,6 +391,13 @@ public struct MixerSyncSnapshot: Sendable {
     public var linkDeckFX: Bool = true                       // true = both decks share Deck 1 FX; false = independent
     public var linkFilterToFX: Bool = true                   // Mixxx QuickEffect Filter modulates FX amount
     public var eqReactiveEnabled: Bool = false               // Mixxx Low/Mid/High EQ knobs drive per-deck visuals
+    public var beatSyncFXEnabled: Bool = true                // Lock Strobe/Zoom/Kaleidoscope/StrobeCut to Mixxx BPM
+    public var deck1Zoom: Float = 1.0                        // 1.0 .. 1.6 (kills baked-in black bars)
+    public var deck2Zoom: Float = 1.0
+    public var deck1Brightness: Float = 0.0                  // -0.4 .. +0.4
+    public var deck2Brightness: Float = 0.0
+    public var deck1Contrast: Float = 1.0                    // 0.6 .. 1.6
+    public var deck2Contrast: Float = 1.0
     public var respectChannelVolumes: Bool = true
     public var scratchCacheMode: ScratchCacheMode = .proResLRU
     public var avLatencyOffsetMs: Double = 0.0               // -250 .. +250 ms projector/video sync offset

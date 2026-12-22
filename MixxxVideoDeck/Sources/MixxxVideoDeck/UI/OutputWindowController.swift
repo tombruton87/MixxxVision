@@ -36,6 +36,9 @@ public final class OutputWindowController: NSWindowController {
         )
         window.title = "MixxxVision — Program Output"
         window.backgroundColor = .black
+        window.isOpaque = true
+        window.hasShadow = true
+        window.hidesOnDeactivate = false
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.managed, .fullScreenNone]
 
@@ -71,6 +74,9 @@ public final class OutputWindowController: NSWindowController {
             if self?.isBorderlessFullscreen == true {
                 self?.exitBorderlessFullscreen()
             }
+        }
+        window.onDoubleClick = { [weak self] in
+            self?.toggleBorderlessFullscreen()
         }
 
         self.screenParamsObserver = NotificationCenter.default.addObserver(
@@ -133,7 +139,7 @@ public final class OutputWindowController: NSWindowController {
     }
 
     public func enterBorderlessFullscreen(onScreen preferredScreen: NSScreen? = nil) {
-        guard let window else { return }
+        guard let window = window as? OutputWindow else { return }
         if !window.isVisible {
             window.makeKeyAndOrderFront(nil)
         }
@@ -145,7 +151,8 @@ public final class OutputWindowController: NSWindowController {
         guard let screen = targetScreen else { return }
 
         // Remember external/secondary displays automatically for HDMI hot-plug recovery
-        if NSScreen.screens.count > 1 && screen != NSScreen.screens.first {
+        let isSecondaryDisplay = NSScreen.screens.count > 1 && screen != NSScreen.screens.first
+        if isSecondaryDisplay {
             preferredDisplayName = screen.localizedName
             UserDefaults.standard.set(screen.localizedName, forKey: Self.preferredDisplayDefaultsKey)
         } else if let explicit = preferredScreen {
@@ -160,22 +167,39 @@ public final class OutputWindowController: NSWindowController {
         }
 
         isBorderlessFullscreen = true
+        window.isUnconstrainedFullscreen = true
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
         window.styleMask = [.borderless]
-        // Sit above the menu bar and Dock on the target projector/display without switching Spaces
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 1)
+        // Stay locked across all Spaces & above macOS menu bar, Dock, and system overlays even when Mixxx is focused
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        window.level = .screenSaver
+
+        // When fullscreening on the primary display (e.g. single-screen test), also hide the macOS menu bar & Dock
+        if !isSecondaryDisplay {
+            NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+        } else {
+            NSApp.presentationOptions = []
+        }
+
         window.setFrame(screen.frame, display: true, animate: false)
-        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.makeKey()
         updatePreferredFPS(for: screen)
         onFullscreenChanged?(true)
     }
 
     public func exitBorderlessFullscreen(preserveHotPlugIntent: Bool = false) {
-        guard let window, isBorderlessFullscreen else { return }
+        guard let window = window as? OutputWindow, isBorderlessFullscreen else { return }
         if !preserveHotPlugIntent {
             wantsFullscreenOnPreferredDisplay = false
         }
         isBorderlessFullscreen = false
+        window.isUnconstrainedFullscreen = false
+        NSApp.presentationOptions = []
         window.level = .normal
+        window.hasShadow = true
+        window.collectionBehavior = [.managed, .fullScreenNone]
         window.styleMask = savedStyleMask
         window.title = "MixxxVision — Program Output"
         window.setFrame(savedWindowedFrame, display: true, animate: false)
@@ -189,13 +213,32 @@ public final class OutputWindowController: NSWindowController {
     }
 }
 
-/// Custom NSWindow subclass that accepts key focus even in borderless mode and handles `Cmd+F` / `Esc`.
+/// Custom NSWindow subclass that accepts key focus even in borderless mode, bypasses AppKit's
+/// menu-bar frame clamping when fullscreen, and handles `Cmd+F`, `Esc`, and double-click.
 private final class OutputWindow: NSWindow {
+    var isUnconstrainedFullscreen = false
     var onToggleFullscreenKey: (() -> Void)?
     var onEscapeKey: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    /// Prevent AppKit from clipping the top of the Output Window below the macOS menu bar / notch.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        if isUnconstrainedFullscreen {
+            return frameRect
+        }
+        return super.constrainFrameRect(frameRect, to: screen)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            onDoubleClick?()
+            return
+        }
+        super.mouseDown(with: event)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)

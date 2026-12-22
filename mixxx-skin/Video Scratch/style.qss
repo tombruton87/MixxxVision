@@ -1,0 +1,573 @@
+/* ==========================================================================
+   Video Scratch — Modern Matte Obsidian Pro DJ Stylesheet
+   Inspired by modern Video Scratch Vertical Mode + MixxxVision v0.5 aesthetics
+   ========================================================================== */
+
+#Mixxx, #SkinContainer, #LayoutStripRoot, #LayoutTopBayRoot, #MaximizedLibraryRoot {
+  background-color: #090A0E;
+  color: #E6EAF4;
+  font-family: "SF Pro Display", "Helvetica Neue", sans-serif;
+  font-size: 11px;
+}
+
+/* --- Ultra-Clean Modern Top Bar --- */
+#TopBar {
+  background-color: #101219;
+  border-bottom: 1px solid #1E2230;
+  padding: 4px 10px;
+}
+
+#BrandBadge {
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  background-color: #171A25;
+  border: 1px solid #2A3044;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+#TopBarMutedLabel {
+  color: #788299;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+#BoothClock {
+  color: #CED6E8;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #07080C;
+  border: 1px solid #202433;
+  border-radius: 5px;
+}
+
+#TopBarToggle, #TopBarAccentToggle, #WingModeToggle, #RecButton {
+  background-color: #181B26;
+  color: #D9E0F0;
+  border: 1px solid #2A3044;
+  border-radius: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 7px;
+}
+
+#TopBarToggle:hover, #TopBarAccentToggle:hover, #WingModeToggle:hover {
+  border-color: #00D6FF;
+}
+
+#WingModeToggle[displayValue="0"] {
+  background-color: #152D24;
+  border-color: #26D980;
+  color: #7CF2B6;
+}
+
+#WingModeToggle[displayValue="1"] {
+  background-color: #302010;
+  border-color: #FF7D1F;
+  color: #FFB67D;
+}
+
+#WingModeToggle[displayValue="2"] {
+  background-color: #251A3E;
+  border-color: #9461FF;
+  color: #D7C2FF;
+}
+
+#WingModeToggle[displayValue="3"] {
+  background-color: #161924;
+  border-color: #2A3044;
+  color: #828BA3;
+}
+
+#TopBarAccentToggle[displayValue="1"] {
+  background-color: #0F2F3B;
+  border-color: #00D6FF;
+  color: #00D6FF;
+}
+
+#TopBarToggle[displayValue="1"] {
+  background-color: #251B40;
+  border-color: #9461FF;
+  color: #DBC9FF;
+}
+
+#RecButton[displayValue="2"] {
+  background-color: #A81D34;
+  border-color: #FF3D5C;
+  color: #FFFFFF;
+}
+
+/* --- Deck Surfaces (Sleek Matte Obsidian Glass) --- */
+#ScratchTopDecksRow, #TopBayDecksRow {
+  padding: 6px 8px 4px 8px;
+}
+
+#Deck1, #Deck2 {
+  background-color: #12151E;
+  border: 1px solid #222636;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+#Deck1 {
+  margin-right: 5px;
+  border-top: 2px solid #00D6FF;
+}
+
+#Deck2 {
+  margin-left: 5px;
+  border-top: 2px solid #FF7D1F;
+}
+
+#DeckHeader {
+  background-color: #0C0E15;
+  border: 1px solid #1E2332;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+#Deck1NumBadge {
+  background-color: #092935;
+  color: #00D6FF;
+  border: 1px solid #00D6FF;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#Deck2NumBadge {
+  background-color: #351E0A;
+  color: #FF7D1F;
+  border: 1px solid #FF7D1F;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#DeckTitle {
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+#DeckArtist {
+  color: #8C96AE;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+#Deck1HeaderBpm {
+  color: #00D6FF;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+#Deck2HeaderBpm {
+  color: #FF7D1F;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+#DeckDuration {
+  color: #778199;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+#Deck1KeyPill {
+  background-color: #102B20;
+  color: #26D980;
+  border: 1px solid #1F5B42;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#Deck2KeyPill {
+  background-color: #11263B;
+  color: #38B6FF;
+  border: 1px solid #214B73;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* --- Luminous Scratch Spinning Disk Platter & Overlaid Readouts --- */
+#ScratchDiskStack, #DiskReadoutOverlay {
+  background-color: transparent;
+}
+
+#Deck1DiskBpm {
+  color: #0088B8;
+  font-size: 20px;
+  font-weight: 800;
+  background-color: transparent;
+}
+
+#Deck2DiskBpm {
+  color: #C85600;
+  font-size: 20px;
+  font-weight: 800;
+  background-color: transparent;
+}
+
+#DiskPitchPct {
+  color: #3A4256;
+  font-size: 10px;
+  font-weight: 700;
+  background-color: transparent;
+}
+
+#DiskTimePos {
+  color: #111520;
+  font-size: 12.5px;
+  font-weight: 800;
+  background-color: transparent;
+}
+
+/* --- Transport & Pill Controls --- */
+#SyncPillBtn, #Deck1PlayBtn, #Deck2PlayBtn, #CueBtn, #MiniToggle, #ScratchLoopBtn {
+  background-color: #1A1E2B;
+  color: #CFD6E6;
+  border: 1px solid #2D344A;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+#SyncPillBtn[displayValue="1"] {
+  background-color: #0B5570;
+  border-color: #00D6FF;
+  color: #FFFFFF;
+}
+
+#Deck1PlayBtn[displayValue="1"] {
+  background-color: #00D6FF;
+  border-color: #8AF0FF;
+  color: #05080D;
+}
+
+#Deck2PlayBtn[displayValue="1"] {
+  background-color: #FF7D1F;
+  border-color: #FFB47A;
+  color: #0D0602;
+}
+
+#CueBtn[displayValue="1"] {
+  background-color: #E53935;
+  border-color: #FF7A78;
+  color: #FFFFFF;
+}
+
+#ScratchLoopBtn[displayValue="1"] {
+  background-color: #1060B8;
+  border-color: #38B6FF;
+  color: #FFFFFF;
+}
+
+#MiniToggle[displayValue="1"] {
+  background-color: #173B2B;
+  border-color: #26D980;
+  color: #26D980;
+}
+
+/* --- Vibrant Color-Coded Scratch 2x4 Performance Hotcue Pads --- */
+#ScratchPad1, #ScratchPad2, #ScratchPad3, #ScratchPad4,
+#ScratchPad5, #ScratchPad6, #ScratchPad7, #ScratchPad8 {
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#ScratchPad1 { background-color: #261418; color: #C9646B; border: 1px solid #592229; }
+#ScratchPad1[displayValue="1"], #ScratchPad1[displayValue="2"] { background-color: #E53935; color: #FFFFFF; border-color: #FF7B78; }
+
+#ScratchPad2 { background-color: #291B12; color: #D48A4E; border: 1px solid #633B1A; }
+#ScratchPad2[displayValue="1"], #ScratchPad2[displayValue="2"] { background-color: #FB8C00; color: #120900; border-color: #FFC166; }
+
+#ScratchPad3 { background-color: #10242A; color: #4BAEC2; border: 1px solid #1C515E; }
+#ScratchPad3[displayValue="1"], #ScratchPad3[displayValue="2"] { background-color: #00BCD4; color: #041014; border-color: #7AF2FF; }
+
+#ScratchPad4 { background-color: #121D2E; color: #5B8FD6; border: 1px solid #223F6B; }
+#ScratchPad4[displayValue="1"], #ScratchPad4[displayValue="2"] { background-color: #1E88E5; color: #FFFFFF; border-color: #7CC2FF; }
+
+#ScratchPad5 { background-color: #13261B; color: #54B878; border: 1px solid #215736; }
+#ScratchPad5[displayValue="1"], #ScratchPad5[displayValue="2"] { background-color: #43A047; color: #FFFFFF; border-color: #88E58C; }
+
+#ScratchPad6 { background-color: #291422; color: #CC62A0; border: 1px solid #5E2146; }
+#ScratchPad6[displayValue="1"], #ScratchPad6[displayValue="2"] { background-color: #D81B60; color: #FFFFFF; border-color: #FF73A5; }
+
+#ScratchPad7 { background-color: #102624; color: #47BDAE; border: 1px solid #1B5750; }
+#ScratchPad7[displayValue="1"], #ScratchPad7[displayValue="2"] { background-color: #00BFA5; color: #031210; border-color: #7DFFEE; }
+
+#ScratchPad8 { background-color: #21152B; color: #A66CD4; border: 1px solid #4A2766; }
+#ScratchPad8[displayValue="1"], #ScratchPad8[displayValue="2"] { background-color: #8E24AA; color: #FFFFFF; border-color: #D078E8; }
+
+#LoopGridBox {
+  background-color: #0B0D13;
+  border: 1px solid #1E2232;
+  border-radius: 6px;
+  padding: 2px;
+}
+
+#DeckVuMeter {
+  background-color: #08090D;
+  border: 1px solid #1E2231;
+  border-radius: 4px;
+  padding: 3px 1px;
+}
+
+/* --- Zero-Gap Touching Twin Vertical Waveforms --- */
+#TouchingWavesBox {
+  background-color: #050609;
+  border: 1px solid #262C3F;
+  border-radius: 8px;
+  padding: 2px;
+}
+
+#VerticalWave1, #VerticalWave2 {
+  background-color: #050609;
+  margin: 0px;
+  padding: 0px;
+}
+
+#WaveCenterHairline {
+  background-color: #252B3E;
+}
+
+#VerticalOverviewOuter {
+  background-color: #07080D;
+}
+
+/* --- Dedicated Recessed MixxxVision Video Dock Bay --- */
+#VideoDockStripWrapper {
+  padding: 2px 8px 6px 8px;
+}
+
+#TopBayCenterColumn {
+  margin: 0 5px;
+}
+
+#VideoDockBay {
+  background-color: #050609;
+  border: 1px dashed #2B344D;
+  border-radius: 10px;
+}
+
+#VideoDockTitle {
+  color: #51668C;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+#VideoDockHint {
+  color: #37435C;
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+#CompactXfaderBar {
+  background-color: #12151E;
+  border: 1px solid #222636;
+  border-radius: 6px;
+  margin-top: 4px;
+  padding: 0 8px;
+}
+
+#Deck1MiniLabel { color: #00D6FF; font-size: 10px; font-weight: 800; }
+#Deck2MiniLabel { color: #FF7D1F; font-size: 10px; font-weight: 800; }
+
+/* --- Switchable Side Wing Panels (Desk Mixer / Samplers / FX Units) --- */
+#SideWingDeck1, #SideWingDeck2 {
+  background-color: #12151E;
+  border: 1px solid #222636;
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+#SideWingDeck1 {
+  border-top: 2px solid #00D6FF;
+}
+
+#SideWingDeck2 {
+  border-top: 2px solid #FF7D1F;
+}
+
+#SideWingDeck1Header {
+  color: #00D6FF;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+#SideWingDeck2Header {
+  color: #FF7D1F;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+#KnobCaption {
+  color: #838DA6;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+
+#KnobCaptionCyan {
+  color: #00D6FF;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+#EqKillBtn, #FilterEnableBtn, #PflButton, #FxAssignBtn {
+  background-color: #191D2A;
+  color: #9DA7BF;
+  border: 1px solid #2B3247;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 700;
+}
+
+#EqKillBtn[displayValue="1"] {
+  background-color: #8F1D2E;
+  border-color: #FF3D5C;
+  color: #FFFFFF;
+}
+
+#FilterEnableBtn[displayValue="1"] {
+  background-color: #0F3947;
+  border-color: #00D6FF;
+  color: #00D6FF;
+}
+
+#PflButton[displayValue="1"] {
+  background-color: #194A32;
+  border-color: #26D980;
+  color: #26D980;
+}
+
+#FxAssignBtn[displayValue="1"] {
+  background-color: #2D1E52;
+  border-color: #9461FF;
+  color: #E2D4FF;
+}
+
+#SamplerSlotRow {
+  background-color: #0C0E15;
+  border: 1px solid #1E2333;
+  border-radius: 6px;
+  padding: 2px 5px;
+}
+
+#SamplerFireBtn {
+  background-color: #1D2232;
+  color: #D2DAF0;
+  border: 1px solid #323A54;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+#SamplerFireBtn[displayValue="1"] {
+  background-color: #FF7D1F;
+  border-color: #FFB980;
+  color: #0D0602;
+}
+
+#SamplerTrackTitle {
+  color: #CFD6E6;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+#ScratchEffectSelector {
+  background-color: #0B0D14;
+  color: #E4EAF8;
+  border: 1px solid #2B3247;
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+#LibraryCoverArt {
+  background-color: #0D0F16;
+  border: 1px solid #1E2231;
+  border-radius: 5px;
+}
+
+/* --- Clean Dark Scratch Library & Crates --- */
+#LibraryContainer {
+  background-color: #0B0D13;
+  border-top: 1px solid #1E2230;
+  padding: 4px 8px 6px 8px;
+}
+
+QSplitter::handle {
+  background-color: #1B1F2E;
+}
+
+WSearchLineEdit {
+  background-color: #141722;
+  color: #F2F5FC;
+  border: 1px solid #292F44;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  selection-background-color: #00D6FF;
+  selection-color: #05070B;
+}
+
+WSearchLineEdit:focus {
+  border-color: #00D6FF;
+}
+
+WLibrarySidebar, WTrackTableView, WLibraryTableView {
+  background-color: #0D0F16;
+  alternate-background-color: #11141E;
+  color: #DFE5F2;
+  gridline-color: #181C29;
+  border: 1px solid #1F2434;
+  border-radius: 6px;
+  selection-background-color: #11394A;
+  selection-color: #FFFFFF;
+}
+
+QHeaderView::section {
+  background-color: #151824;
+  color: #8E97B0;
+  border: none;
+  border-right: 1px solid #212638;
+  border-bottom: 1px solid #212638;
+  padding: 4px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+QScrollBar:vertical, QScrollBar:horizontal {
+  background: #0A0B10;
+  width: 8px;
+  height: 8px;
+}
+
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+  background: #2A3045;
+  border-radius: 4px;
+  min-height: 24px;
+  min-width: 24px;
+}
+
+QScrollBar::handle:hover {
+  background: #00D6FF;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+  width: 0px;
+  height: 0px;
+}

@@ -1,0 +1,178 @@
+<!DOCTYPE template>
+<!--
+  Live 4-Pad Sampler Bank Side Wing (Samplers 1-4 on Left, Samplers 5-8 on Right)
+  Drag any sample from Library onto a pad; left-click triggers, right-click stops.
+  Variables: WingId, HeaderText, s1, s2, s3, s4
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName><Variable name="WingId"/></ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+      <Label>
+        <ObjectName><Variable name="WingId"/>Header</ObjectName>
+        <Text><Variable name="HeaderText"/></Text>
+        <Size>1me,18f</Size>
+        <Alignment>left</Alignment>
+      </Label>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Sampler Slot 1 -->
+      <WidgetGroup>
+        <ObjectName>SamplerSlotRow</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,36f</Size>
+        <Children>
+          <PushButton>
+            <ObjectName>SamplerFireBtn</ObjectName>
+            <TooltipId>cue_gotoandplay_cue_default</TooltipId>
+            <Size>34f,30f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>S<Variable name="s1"/></Text></State>
+            <State><Number>1</Number><Text>■</Text></State>
+            <Connection><ConfigKey>[Sampler<Variable name="s1"/>],cue_gotoandplay</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s1"/>],stop</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>RightButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s1"/>],play_indicator</ConfigKey></Connection>
+          </PushButton>
+          <WidgetGroup><Size>5f,1f</Size></WidgetGroup>
+          <TrackProperty>
+            <ObjectName>SamplerTrackTitle</ObjectName>
+            <Group>[Sampler<Variable name="s1"/>]</Group>
+            <Property>titleInfo</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Size>1me,28f</Size>
+          </TrackProperty>
+          <KnobComposed>
+            <Size>26f,24f</Size>
+            <Knob>skins:Tango/knobs_sliders/knob_tiny_red.svg</Knob>
+            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+            <MinAngle>-135</MinAngle>
+            <MaxAngle>135</MaxAngle>
+            <Connection><ConfigKey>[Sampler<Variable name="s1"/>],volume</ConfigKey></Connection>
+          </KnobComposed>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Sampler Slot 2 -->
+      <WidgetGroup>
+        <ObjectName>SamplerSlotRow</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,36f</Size>
+        <Children>
+          <PushButton>
+            <ObjectName>SamplerFireBtn</ObjectName>
+            <TooltipId>cue_gotoandplay_cue_default</TooltipId>
+            <Size>34f,30f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>S<Variable name="s2"/></Text></State>
+            <State><Number>1</Number><Text>■</Text></State>
+            <Connection><ConfigKey>[Sampler<Variable name="s2"/>],cue_gotoandplay</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s2"/>],stop</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>RightButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s2"/>],play_indicator</ConfigKey></Connection>
+          </PushButton>
+          <WidgetGroup><Size>5f,1f</Size></WidgetGroup>
+          <TrackProperty>
+            <ObjectName>SamplerTrackTitle</ObjectName>
+            <Group>[Sampler<Variable name="s2"/>]</Group>
+            <Property>titleInfo</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Size>1me,28f</Size>
+          </TrackProperty>
+          <KnobComposed>
+            <Size>26f,24f</Size>
+            <Knob>skins:Tango/knobs_sliders/knob_tiny_red.svg</Knob>
+            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+            <MinAngle>-135</MinAngle>
+            <MaxAngle>135</MaxAngle>
+            <Connection><ConfigKey>[Sampler<Variable name="s2"/>],volume</ConfigKey></Connection>
+          </KnobComposed>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Sampler Slot 3 -->
+      <WidgetGroup>
+        <ObjectName>SamplerSlotRow</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,36f</Size>
+        <Children>
+          <PushButton>
+            <ObjectName>SamplerFireBtn</ObjectName>
+            <TooltipId>cue_gotoandplay_cue_default</TooltipId>
+            <Size>34f,30f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>S<Variable name="s3"/></Text></State>
+            <State><Number>1</Number><Text>■</Text></State>
+            <Connection><ConfigKey>[Sampler<Variable name="s3"/>],cue_gotoandplay</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s3"/>],stop</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>RightButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s3"/>],play_indicator</ConfigKey></Connection>
+          </PushButton>
+          <WidgetGroup><Size>5f,1f</Size></WidgetGroup>
+          <TrackProperty>
+            <ObjectName>SamplerTrackTitle</ObjectName>
+            <Group>[Sampler<Variable name="s3"/>]</Group>
+            <Property>titleInfo</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Size>1me,28f</Size>
+          </TrackProperty>
+          <KnobComposed>
+            <Size>26f,24f</Size>
+            <Knob>skins:Tango/knobs_sliders/knob_tiny_red.svg</Knob>
+            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+            <MinAngle>-135</MinAngle>
+            <MaxAngle>135</MaxAngle>
+            <Connection><ConfigKey>[Sampler<Variable name="s3"/>],volume</ConfigKey></Connection>
+          </KnobComposed>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Sampler Slot 4 -->
+      <WidgetGroup>
+        <ObjectName>SamplerSlotRow</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,36f</Size>
+        <Children>
+          <PushButton>
+            <ObjectName>SamplerFireBtn</ObjectName>
+            <TooltipId>cue_gotoandplay_cue_default</TooltipId>
+            <Size>34f,30f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>S<Variable name="s4"/></Text></State>
+            <State><Number>1</Number><Text>■</Text></State>
+            <Connection><ConfigKey>[Sampler<Variable name="s4"/>],cue_gotoandplay</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s4"/>],stop</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>RightButton</ButtonState></Connection>
+            <Connection><ConfigKey>[Sampler<Variable name="s4"/>],play_indicator</ConfigKey></Connection>
+          </PushButton>
+          <WidgetGroup><Size>5f,1f</Size></WidgetGroup>
+          <TrackProperty>
+            <ObjectName>SamplerTrackTitle</ObjectName>
+            <Group>[Sampler<Variable name="s4"/>]</Group>
+            <Property>titleInfo</Property>
+            <Alignment>left</Alignment>
+            <Elide>right</Elide>
+            <Size>1me,28f</Size>
+          </TrackProperty>
+          <KnobComposed>
+            <Size>26f,24f</Size>
+            <Knob>skins:Tango/knobs_sliders/knob_tiny_red.svg</Knob>
+            <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+            <MinAngle>-135</MinAngle>
+            <MaxAngle>135</MaxAngle>
+            <Connection><ConfigKey>[Sampler<Variable name="s4"/>],volume</ConfigKey></Connection>
+          </KnobComposed>
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

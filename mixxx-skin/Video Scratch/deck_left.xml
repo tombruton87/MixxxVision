@@ -1,0 +1,162 @@
+<!DOCTYPE template>
+<!--
+  Deck 1 (Left) — Modern Video Scratch Vertical Deck (Cyan Accent)
+  Order: [2x4 Colored Pads & Loops] | [Luminous Spinning Disk] | [Pitch Fader] | [Stereo VU]
+-->
+<Template>
+  <SetVariable name="group">[Channel1]</SetVariable>
+
+  <WidgetGroup>
+    <ObjectName>Deck1</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Track Header Strip -->
+      <WidgetGroup>
+        <ObjectName>DeckHeader</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,40f</Size>
+        <Children>
+          <Label>
+            <ObjectName>Deck1NumBadge</ObjectName>
+            <Text>1</Text>
+            <Size>22f,30f</Size>
+            <Alignment>center</Alignment>
+          </Label>
+
+          <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <Children>
+              <TrackProperty>
+                <ObjectName>DeckTitle</ObjectName>
+                <TooltipId>track_title</TooltipId>
+                <Property>titleInfo</Property>
+                <Alignment>left</Alignment>
+                <Elide>right</Elide>
+                <Size>1me,20f</Size>
+                <Channel>1</Channel>
+              </TrackProperty>
+              <TrackProperty>
+                <ObjectName>DeckArtist</ObjectName>
+                <TooltipId>track_artist</TooltipId>
+                <Property>artist</Property>
+                <Alignment>left</Alignment>
+                <Elide>right</Elide>
+                <Size>1me,16f</Size>
+                <Channel>1</Channel>
+              </TrackProperty>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <Size>68f,36f</Size>
+            <Children>
+              <Number>
+                <ObjectName>Deck1HeaderBpm</ObjectName>
+                <TooltipId>visual_bpm</TooltipId>
+                <Channel>1</Channel>
+                <NumberOfDigits>1</NumberOfDigits>
+                <Alignment>right</Alignment>
+                <Size>68f,19f</Size>
+                <Connection><ConfigKey>[Channel1],visual_bpm</ConfigKey></Connection>
+              </Number>
+              <TrackProperty>
+                <ObjectName>DeckDuration</ObjectName>
+                <TooltipId>track_duration</TooltipId>
+                <Property>durationTextSeconds</Property>
+                <Alignment>right</Alignment>
+                <Size>68f,15f</Size>
+                <Channel>1</Channel>
+              </TrackProperty>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+          <Key>
+            <ObjectName>Deck1KeyPill</ObjectName>
+            <TooltipId>visual_key</TooltipId>
+            <Channel>1</Channel>
+            <Alignment>center</Alignment>
+            <Size>38f,26f</Size>
+            <Connection><ConfigKey>[Channel1],visual_key</ConfigKey></Connection>
+          </Key>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,6f</Size></WidgetGroup>
+
+      <!-- Main Deck Body: Pads (Left) | Luminous Spinning Disk | Pitch | Stereo VU (Next to Waveform) -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+
+          <Template src="skin:deck_pads.xml">
+            <SetVariable name="group">[Channel1]</SetVariable>
+          </Template>
+
+          <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+          <Template src="skin:deck_platter.xml">
+            <SetVariable name="chanNum">1</SetVariable>
+            <SetVariable name="group">[Channel1]</SetVariable>
+            <SetVariable name="DeckId">Deck1</SetVariable>
+            <SetVariable name="DiskSvg">skin:graphics/platter_disk_d1.svg</SetVariable>
+            <SetVariable name="NeedleSvg">skin:graphics/platter_needle_d1.svg</SetVariable>
+          </Template>
+
+          <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+          <!-- Vertical Pitch Fader -->
+          <SliderComposed>
+            <ObjectName>DeckPitchSlider</ObjectName>
+            <TooltipId>rate</TooltipId>
+            <Size>28f,-1me</Size>
+            <Handle scalemode="STRETCH_ASPECT">skin:graphics/pitch_handle.svg</Handle>
+            <Slider scalemode="STRETCH">skin:graphics/pitch_scale.svg</Slider>
+            <Horizontal>false</Horizontal>
+            <Connection><ConfigKey>[Channel1],rate</ConfigKey></Connection>
+          </SliderComposed>
+
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+          <!-- Inner Stereo VU Meter right beside the Center Waveforms -->
+          <WidgetGroup>
+            <ObjectName>DeckVuMeter</ObjectName>
+            <Layout>horizontal</Layout>
+            <Size>12f,-1me</Size>
+            <Children>
+              <VuMeter>
+                <Size>5f,-1me</Size>
+                <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+                <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+                <Horizontal>false</Horizontal>
+                <PeakHoldSize>4</PeakHoldSize>
+                <PeakHoldTime>600</PeakHoldTime>
+                <Connection><ConfigKey>[Channel1],vu_meter_left</ConfigKey></Connection>
+              </VuMeter>
+              <WidgetGroup><Size>2f,1f</Size></WidgetGroup>
+              <VuMeter>
+                <Size>5f,-1me</Size>
+                <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+                <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+                <Horizontal>false</Horizontal>
+                <PeakHoldSize>4</PeakHoldSize>
+                <PeakHoldTime>600</PeakHoldTime>
+                <Connection><ConfigKey>[Channel1],vu_meter_right</ConfigKey></Connection>
+              </VuMeter>
+            </Children>
+          </WidgetGroup>
+
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

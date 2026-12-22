@@ -1,0 +1,162 @@
+<!DOCTYPE template>
+<!--
+  Deck 2 (Right) — True Mirrored Modern Video Scratch Vertical Deck (Orange Accent)
+  Order: [Stereo VU] | [Pitch Fader] | [Luminous Spinning Disk] | [2x4 Colored Pads & Loops]
+-->
+<Template>
+  <SetVariable name="group">[Channel2]</SetVariable>
+
+  <WidgetGroup>
+    <ObjectName>Deck2</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Track Header Strip (Mirrored with Deck 2 badge on right) -->
+      <WidgetGroup>
+        <ObjectName>DeckHeader</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>1me,40f</Size>
+        <Children>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <Children>
+              <TrackProperty>
+                <ObjectName>DeckTitle</ObjectName>
+                <TooltipId>track_title</TooltipId>
+                <Property>titleInfo</Property>
+                <Alignment>left</Alignment>
+                <Elide>right</Elide>
+                <Size>1me,20f</Size>
+                <Channel>2</Channel>
+              </TrackProperty>
+              <TrackProperty>
+                <ObjectName>DeckArtist</ObjectName>
+                <TooltipId>track_artist</TooltipId>
+                <Property>artist</Property>
+                <Alignment>left</Alignment>
+                <Elide>right</Elide>
+                <Size>1me,16f</Size>
+                <Channel>2</Channel>
+              </TrackProperty>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <Size>68f,36f</Size>
+            <Children>
+              <Number>
+                <ObjectName>Deck2HeaderBpm</ObjectName>
+                <TooltipId>visual_bpm</TooltipId>
+                <Channel>2</Channel>
+                <NumberOfDigits>1</NumberOfDigits>
+                <Alignment>right</Alignment>
+                <Size>68f,19f</Size>
+                <Connection><ConfigKey>[Channel2],visual_bpm</ConfigKey></Connection>
+              </Number>
+              <TrackProperty>
+                <ObjectName>DeckDuration</ObjectName>
+                <TooltipId>track_duration</TooltipId>
+                <Property>durationTextSeconds</Property>
+                <Alignment>right</Alignment>
+                <Size>68f,15f</Size>
+                <Channel>2</Channel>
+              </TrackProperty>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+          <Key>
+            <ObjectName>Deck2KeyPill</ObjectName>
+            <TooltipId>visual_key</TooltipId>
+            <Channel>2</Channel>
+            <Alignment>center</Alignment>
+            <Size>38f,26f</Size>
+            <Connection><ConfigKey>[Channel2],visual_key</ConfigKey></Connection>
+          </Key>
+
+          <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+          <Label>
+            <ObjectName>Deck2NumBadge</ObjectName>
+            <Text>2</Text>
+            <Size>22f,30f</Size>
+            <Alignment>center</Alignment>
+          </Label>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,6f</Size></WidgetGroup>
+
+      <!-- Main Deck Body (Mirrored): Stereo VU (Next to Waveform) | Pitch | Luminous Spinning Disk | Pads (Right) -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+
+          <!-- Inner Stereo VU Meter right beside the Center Waveforms -->
+          <WidgetGroup>
+            <ObjectName>DeckVuMeter</ObjectName>
+            <Layout>horizontal</Layout>
+            <Size>12f,-1me</Size>
+            <Children>
+              <VuMeter>
+                <Size>5f,-1me</Size>
+                <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+                <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+                <Horizontal>false</Horizontal>
+                <PeakHoldSize>4</PeakHoldSize>
+                <PeakHoldTime>600</PeakHoldTime>
+                <Connection><ConfigKey>[Channel2],vu_meter_left</ConfigKey></Connection>
+              </VuMeter>
+              <WidgetGroup><Size>2f,1f</Size></WidgetGroup>
+              <VuMeter>
+                <Size>5f,-1me</Size>
+                <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+                <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+                <Horizontal>false</Horizontal>
+                <PeakHoldSize>4</PeakHoldSize>
+                <PeakHoldTime>600</PeakHoldTime>
+                <Connection><ConfigKey>[Channel2],vu_meter_right</ConfigKey></Connection>
+              </VuMeter>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+          <!-- Vertical Pitch Fader -->
+          <SliderComposed>
+            <ObjectName>DeckPitchSlider</ObjectName>
+            <TooltipId>rate</TooltipId>
+            <Size>28f,-1me</Size>
+            <Handle scalemode="STRETCH_ASPECT">skin:graphics/pitch_handle.svg</Handle>
+            <Slider scalemode="STRETCH">skin:graphics/pitch_scale.svg</Slider>
+            <Horizontal>false</Horizontal>
+            <Connection><ConfigKey>[Channel2],rate</ConfigKey></Connection>
+          </SliderComposed>
+
+          <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+          <Template src="skin:deck_platter.xml">
+            <SetVariable name="chanNum">2</SetVariable>
+            <SetVariable name="group">[Channel2]</SetVariable>
+            <SetVariable name="DeckId">Deck2</SetVariable>
+            <SetVariable name="DiskSvg">skin:graphics/platter_disk_d2.svg</SetVariable>
+            <SetVariable name="NeedleSvg">skin:graphics/platter_needle_d2.svg</SetVariable>
+          </Template>
+
+          <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+          <Template src="skin:deck_pads.xml">
+            <SetVariable name="group">[Channel2]</SetVariable>
+          </Template>
+
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

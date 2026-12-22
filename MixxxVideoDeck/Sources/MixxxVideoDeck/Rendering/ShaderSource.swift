@@ -13,7 +13,7 @@ public enum ShaderSource {
         float2 uv;
     };
 
-    // Exact 128-byte layout (32 x 4 bytes) matching Swift CompositorUniforms.
+    // Exact 144-byte layout (36 x 4 bytes) matching Swift CompositorUniforms.
     struct CompositorUniforms {
         float crossfader;        // -1.0 (Deck 1) .. +1.0 (Deck 2)
         float deck1Gain;         // 0.0 .. 1.0
@@ -53,10 +53,15 @@ public enum ShaderSource {
         float deck2EQLow;        // 0.0 .. 1.0 (0.5 = neutral)
         float deck2EQMid;        // 0.0 .. 1.0 (0.5 = neutral)
         float deck2EQHigh;       // 0.0 .. 1.0 (0.5 = neutral)
+        int   beatSyncFXEnabled; // 0 = Free Hz, 1 = BPM-locked to Mixxx beats
+
+        float masterBeatPhase;   // Continuous fractional beats elapsed
+        float deck1Zoom;         // 1.0 .. 1.6 (kills baked-in black bars)
+        float deck2Zoom;         // 1.0 .. 1.6
         int   pad0;
     };
 
-    // Exact 128-byte layout (32 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
+    // Exact 144-byte layout (36 x 4 bytes) at buffer(1) matching Swift OverlayUniforms.
     struct OverlayUniforms {
         int   borderFillEnabled; // 0 or 1
         int   logoEnabled;       // 0 or 1
@@ -96,6 +101,11 @@ public enum ShaderSource {
         int   vjLoopMode;        // 0 = Off, 1 = Audio Fallback, 2 = Override Mix
         float vjLoopAspect;      // VJ loop width / height
         float vjLoopOpacity;     // 0.0 .. 1.0
+        float deck1Brightness;   // -0.4 .. +0.4
+
+        float deck2Brightness;   // -0.4 .. +0.4
+        float deck1Contrast;     // 0.6 .. 1.6
+        float deck2Contrast;     // 0.6 .. 1.6
         int   pad1;
     };
 
@@ -366,6 +376,8 @@ public enum ShaderSource {
         int linkFilterToFX,
         float filterKnob,
         float beatDecay,
+        int beatSyncFXEnabled,
+        float masterBeatPhase,
         float timeSeconds
     ) {
         if (fxMode == 0) {
@@ -408,17 +420,20 @@ public enum ShaderSource {
             float b = tex.sample(s, clamp(mappedUV - off, 0.0, 1.0)).b;
             return float3(r, g, b);
         }
-        case 3: { // Beat Pulse Zoom
-            float breathe = 0.5 + 0.5 * sin(timeSeconds * (2.0 + fp * 8.0));
-            float zoomAmt = (beatDecay * 0.16 + breathe * 0.06 * fp) * wet;
+        case 3: { // Beat Pulse Zoom (BPM-locked when beatSyncFXEnabled == 1)
+            float breathe = (beatSyncFXEnabled != 0)
+                ? (0.5 + 0.5 * cos(masterBeatPhase * 6.2831853 * (fp > 0.5 ? 2.0 : 1.0)))
+                : (0.5 + 0.5 * sin(timeSeconds * (2.0 + fp * 8.0)));
+            float zoomAmt = (beatDecay * 0.16 + breathe * 0.07 * fp) * wet;
             float2 zUV = (mappedUV - 0.5) / (1.0 + zoomAmt) + 0.5;
             return tex.sample(s, clamp(zUV, 0.0, 1.0)).rgb;
         }
-        case 4: { // Kaleidoscope (3..12 mirror folds)
+        case 4: { // Kaleidoscope (3..12 mirror folds, BPM-locked rotation when enabled)
             float folds = floor(3.0 + fp * 9.0);
             float2 c = mappedUV - 0.5;
             float r = length(c);
-            float a = atan2(c.y, c.x) + timeSeconds * 0.25;
+            float spin = (beatSyncFXEnabled != 0) ? (masterBeatPhase * 0.392699) : (timeSeconds * 0.25);
+            float a = atan2(c.y, c.x) + spin;
             float seg = 6.2831853 / folds;
             a = fmod(abs(a), seg);
             if (a > seg * 0.5) a = seg - a;
@@ -435,9 +450,15 @@ public enum ShaderSource {
             float3 mCol = tex.sample(s, clamp(mUV, 0.0, 1.0)).rgb;
             return mix(dry, mCol, wet);
         }
-        case 6: { // Strobe Flash
-            float hz = 2.0 + fp * 18.0;
-            float pulse = step(0.5, fract(timeSeconds * hz));
+        case 6: { // Strobe Flash (BPM-locked 1/2, 1, 2, 4 per beat when enabled)
+            float pulse;
+            if (beatSyncFXEnabled != 0) {
+                float div = (fp < 0.25) ? 0.5 : ((fp < 0.5) ? 1.0 : ((fp < 0.75) ? 2.0 : 4.0));
+                pulse = step(0.5, fract(masterBeatPhase * div));
+            } else {
+                float hz = 2.0 + fp * 18.0;
+                pulse = step(0.5, fract(timeSeconds * hz));
+            }
             float3 strobed = mix(dry * 0.12, min(float3(1.0), dry * 1.45 + 0.15), pulse);
             return mix(dry, strobed, wet);
         }
@@ -513,22 +534,30 @@ public enum ShaderSource {
         float fxParam,
         int linkFilterToFX,
         int eqReactiveEnabled,
+        int beatSyncFXEnabled,
+        float masterBeatPhase,
         float filterKnob,
         float beatDecay,
         float eqLow,
         float eqMid,
         float eqHigh,
+        float deckZoom,
+        float deckBrightness,
+        float deckContrast,
         float timeSeconds,
         constant OverlayUniforms& ov,
         int visActive,
         float deckHueOffset
     ) {
-        // Optional subtle Bass EQ punch zoom when EQ Reactivity is enabled
+        // Per-deck Crop/Zoom (kills baked-in black letterbox bars) + optional Bass EQ punch zoom
         float2 workUV = uv;
+        float totalZoom = max(1.0, deckZoom);
         if (eqReactiveEnabled != 0 && eqLow > 0.52) {
             float bassBoost = (eqLow - 0.5) * 2.0;
-            float zoom = 1.0 + bassBoost * 0.075 * (0.35 + beatDecay * 0.65);
-            workUV = (uv - 0.5) / zoom + 0.5;
+            totalZoom *= (1.0 + bassBoost * 0.075 * (0.35 + beatDecay * 0.65));
+        }
+        if (totalZoom > 1.001) {
+            workUV = (uv - 0.5) / totalZoom + 0.5;
         }
 
         if (hasVideo == 0) {
@@ -539,11 +568,12 @@ public enum ShaderSource {
                     float3 vjCol = applyDeckFXToTexture(
                         vjLoopTex, s, fillUV, ov.vjLoopAspect,
                         fxMode, fxAmount, fxParam, linkFilterToFX,
-                        filterKnob, beatDecay, timeSeconds
+                        filterKnob, beatDecay, beatSyncFXEnabled, masterBeatPhase, timeSeconds
                     );
                     if (eqReactiveEnabled != 0) {
                         vjCol = applyEQReactivity(vjCol, eqLow, eqMid, eqHigh, beatDecay);
                     }
+                    vjCol = clamp((vjCol - 0.5) * deckContrast + 0.5 + deckBrightness, 0.0, 1.0);
                     return vjCol * clamp(ov.vjLoopOpacity, 0.0, 1.0);
                 }
                 // Priority 2: Built-in GPU Fallback Visualizer
@@ -552,7 +582,7 @@ public enum ShaderSource {
                     if (eqReactiveEnabled != 0) {
                         visCol = applyEQReactivity(visCol, eqLow, eqMid, eqHigh, beatDecay);
                     }
-                    return visCol;
+                    return clamp((visCol - 0.5) * deckContrast + 0.5 + deckBrightness, 0.0, 1.0);
                 }
             }
             return float3(0.0);
@@ -569,12 +599,14 @@ public enum ShaderSource {
         float3 col = applyDeckFXToTexture(
             tex, s, mappedUV, texAspect,
             fxMode, fxAmount, fxParam, linkFilterToFX,
-            filterKnob, beatDecay, timeSeconds
+            filterKnob, beatDecay, beatSyncFXEnabled, masterBeatPhase, timeSeconds
         );
 
         if (eqReactiveEnabled != 0) {
             col = applyEQReactivity(col, eqLow, eqMid, eqHigh, beatDecay);
         }
+        // Per-deck Brightness & Contrast trim
+        col = clamp((col - 0.5) * deckContrast + 0.5 + deckBrightness, 0.0, 1.0);
         return col;
     }
 
@@ -590,7 +622,9 @@ public enum ShaderSource {
         float3 col = sampleDeckWithFX(
             tex, vjLoopTex, s, uv, u.deck1Aspect, u.outputAspect, u.deck1HasVideo,
             u.deck1FXMode, u.deck1FXAmount, u.deck1FXParam, u.linkFilterToFX, u.eqReactiveEnabled,
+            u.beatSyncFXEnabled, u.masterBeatPhase,
             u.deck1Filter, u.deck1BeatDecay, u.deck1EQLow, u.deck1EQMid, u.deck1EQHigh,
+            u.deck1Zoom, ov.deck1Brightness, ov.deck1Contrast,
             u.timeSeconds, ov, ov.deck1VisActive, 0.0
         );
         if (ov.logoChannel == 1) {
@@ -611,7 +645,9 @@ public enum ShaderSource {
         float3 col = sampleDeckWithFX(
             tex, vjLoopTex, s, uv, u.deck2Aspect, u.outputAspect, u.deck2HasVideo,
             u.deck2FXMode, u.deck2FXAmount, u.deck2FXParam, u.linkFilterToFX, u.eqReactiveEnabled,
+            u.beatSyncFXEnabled, u.masterBeatPhase,
             u.deck2Filter, u.deck2BeatDecay, u.deck2EQLow, u.deck2EQMid, u.deck2EQHigh,
+            u.deck2Zoom, ov.deck2Brightness, ov.deck2Contrast,
             u.timeSeconds, ov, ov.deck2VisActive, 0.35
         );
         if (ov.logoChannel == 2) {
@@ -971,9 +1007,15 @@ public enum ShaderSource {
                     outColor = mix(sampleD1(deck1Tex, logoTex, vjLoopTex, linearSampler, pixUV, u, ov), sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, pixUV, u, ov), smoothstep(0.0, 1.0, t));
                     break;
                 }
-                case 23: { // Strobe Cut
-                    float hz = 4.0 + p * 20.0;
-                    float phase = fract(u.timeSeconds * hz);
+                case 23: { // Strobe Cut (BPM-locked when beatSyncFXEnabled == 1)
+                    float phase;
+                    if (u.beatSyncFXEnabled != 0) {
+                        float div = (p < 0.25) ? 1.0 : ((p < 0.5) ? 2.0 : ((p < 0.75) ? 4.0 : 8.0));
+                        phase = fract(u.masterBeatPhase * div);
+                    } else {
+                        float hz = 4.0 + p * 20.0;
+                        phase = fract(u.timeSeconds * hz);
+                    }
                     float show2 = phase < t ? 1.0 : 0.0;
                     outColor = show2 > 0.5
                         ? sampleD2(deck2Tex, logoTex, vjLoopTex, linearSampler, in.uv, u, ov)

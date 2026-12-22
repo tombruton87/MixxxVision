@@ -1,0 +1,136 @@
+<!DOCTYPE template>
+<!--
+  Modern Luminous Scratch Spinning Disk Platter with Stacked BPM, Pitch % & Time Readout
+  Variables: chanNum, group, DeckId, DiskSvg, NeedleSvg
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>PlatterColumn</ObjectName>
+    <Layout>vertical</Layout>
+    <Size>144f,-1me</Size>
+    <Children>
+
+      <!-- Top Transport Strip directly above the spinning disk: SYNC | CUE | PLAY -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>144f,24f</Size>
+        <Children>
+          <PushButton>
+            <ObjectName>SyncPillBtn</ObjectName>
+            <TooltipId>sync_enabled</TooltipId>
+            <Size>46f,22f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>SYNC</Text></State>
+            <State><Number>1</Number><Text>SYNC</Text></State>
+            <Connection>
+              <ConfigKey><Variable name="group"/>,sync_enabled</ConfigKey>
+              <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+          </PushButton>
+
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+          <PushButton>
+            <ObjectName>CueBtn</ObjectName>
+            <TooltipId>cue_default_cue_gotoandstop</TooltipId>
+            <Size>42f,22f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>CUE</Text></State>
+            <State><Number>1</Number><Text>CUE</Text></State>
+            <Connection>
+              <ConfigKey><Variable name="group"/>,cue_default</ConfigKey>
+              <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+            <Connection><ConfigKey><Variable name="group"/>,cue_indicator</ConfigKey></Connection>
+          </PushButton>
+
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+
+          <PushButton>
+            <ObjectName><Variable name="DeckId"/>PlayBtn</ObjectName>
+            <TooltipId>play_start</TooltipId>
+            <Size>48f,22f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>PLAY</Text></State>
+            <State><Number>1</Number><Text>PAUSE</Text></State>
+            <Connection>
+              <ConfigKey><Variable name="group"/>,play</ConfigKey>
+              <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+              <ButtonState>LeftButton</ButtonState>
+            </Connection>
+            <Connection><ConfigKey><Variable name="group"/>,play_indicator</ConfigKey></Connection>
+          </PushButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,6f</Size></WidgetGroup>
+
+      <!-- Stacked Luminous Spinning Disk + Center BPM / Pitch / Time Readout -->
+      <WidgetGroup>
+        <ObjectName>ScratchDiskStack</ObjectName>
+        <Layout>stacked</Layout>
+        <Size>140f,140f</Size>
+        <Children>
+
+          <!-- Overlay Layer: BPM, Pitch % & Time centered over the luminous frosted disk -->
+          <WidgetGroup>
+            <ObjectName>DiskReadoutOverlay</ObjectName>
+            <Layout>vertical</Layout>
+            <Size>140f,140f</Size>
+            <Children>
+              <WidgetGroup><Size>1f,30f</Size></WidgetGroup>
+              <Number>
+                <ObjectName><Variable name="DeckId"/>DiskBpm</ObjectName>
+                <TooltipId>visual_bpm</TooltipId>
+                <Channel><Variable name="chanNum"/></Channel>
+                <NumberOfDigits>1</NumberOfDigits>
+                <Alignment>center</Alignment>
+                <Size>140f,26f</Size>
+                <Connection><ConfigKey><Variable name="group"/>,visual_bpm</ConfigKey></Connection>
+              </Number>
+
+              <NumberRate>
+                <ObjectName>DiskPitchPct</ObjectName>
+                <TooltipId>rate_display</TooltipId>
+                <Channel><Variable name="chanNum"/></Channel>
+                <Alignment>center</Alignment>
+                <Size>140f,16f</Size>
+              </NumberRate>
+
+              <WidgetGroup><Size>1f,10f</Size></WidgetGroup>
+
+              <NumberPos>
+                <ObjectName>DiskTimePos</ObjectName>
+                <TooltipId>track_time</TooltipId>
+                <Channel><Variable name="chanNum"/></Channel>
+                <Alignment>center</Alignment>
+                <Size>140f,20f</Size>
+                <Connection><ConfigKey><Variable name="group"/>,playposition</ConfigKey></Connection>
+              </NumberPos>
+
+              <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+            </Children>
+          </WidgetGroup>
+
+          <!-- Base Layer: Genuine Rotating Vinyl Platter Widget -->
+          <Spinny>
+            <TooltipId>spinny</TooltipId>
+            <Size>140f,140f</Size>
+            <Group><Variable name="group"/></Group>
+            <PathBackground scalemode="STRETCH_ASPECT"><Variable name="DiskSvg"/></PathBackground>
+            <PathMask scalemode="STRETCH_ASPECT">skin:graphics/platter_ring_mask.svg</PathMask>
+            <PathForeground scalemode="STRETCH_ASPECT"><Variable name="NeedleSvg"/></PathForeground>
+            <PathGhost scalemode="STRETCH_ASPECT">skin:graphics/spinny_ghost.svg</PathGhost>
+            <ShowCover>false</ShowCover>
+          </Spinny>
+
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

@@ -5,7 +5,7 @@ import MetalKit
 import os
 import QuartzCore
 
-/// Must match `CompositorUniforms` in `ShaderSource.swift` byte-for-byte (128 bytes).
+/// Must match `CompositorUniforms` in `ShaderSource.swift` byte-for-byte (144 bytes = 36 x 4).
 private struct CompositorUniforms {
     var crossfader: Float = 0.0
     var deck1Gain: Float = 1.0
@@ -45,10 +45,15 @@ private struct CompositorUniforms {
     var deck2EQLow: Float = 0.5
     var deck2EQMid: Float = 0.5
     var deck2EQHigh: Float = 0.5
+    var beatSyncFXEnabled: Int32 = 1
+
+    var masterBeatPhase: Float = 0.0
+    var deck1Zoom: Float = 1.0
+    var deck2Zoom: Float = 1.0
     var pad0: Int32 = 0
 }
 
-/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (128 bytes).
+/// Must match `OverlayUniforms` in `ShaderSource.swift` byte-for-byte (144 bytes = 36 x 4).
 private struct OverlayUniforms {
     var borderFillEnabled: Int32 = 1
     var logoEnabled: Int32 = 0
@@ -88,6 +93,11 @@ private struct OverlayUniforms {
     var vjLoopMode: Int32 = 1
     var vjLoopAspect: Float = 16.0 / 9.0
     var vjLoopOpacity: Float = 0.90
+    var deck1Brightness: Float = 0.0
+
+    var deck2Brightness: Float = 0.0
+    var deck1Contrast: Float = 1.0
+    var deck2Contrast: Float = 1.0
     var pad1: Int32 = 0
 }
 
@@ -106,6 +116,7 @@ public final class SharedMetalContext {
     public let overlayManager: OverlayTextureManager
     public let liveCamera = LiveCameraManager()
     public let vjLoop = VJLoopEngine()
+    public let recorder = VideoMixRecorder()
     public private(set) var textureCache: CVMetalTextureCache?
 
     private let startTime = CACurrentMediaTime()
@@ -344,6 +355,19 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         let beatDecay1 = max(0.0, Float(1.0 - (now - snapshot.deck1.lastBeatTime) / 0.22))
         let beatDecay2 = max(0.0, Float(1.0 - (now - snapshot.deck2.lastBeatTime) / 0.22))
 
+        // Continuous fractional beat phase from whichever deck is active (falls back to 120 BPM free-run)
+        let primaryBeatDeck = (snapshot.crossfader > 0.15 && snapshot.deck2.lastBeatTime > 0) || (snapshot.deck2.isPlaying && !snapshot.deck1.isPlaying)
+            ? snapshot.deck2
+            : snapshot.deck1
+        let masterBeatPhase: Float
+        if primaryBeatDeck.lastBeatTime > 0 && (now - primaryBeatDeck.lastBeatTime) < 2.5 {
+            let period = max(0.25, min(1.25, primaryBeatDeck.beatIntervalSec))
+            let frac = max(0.0, min(2.0, (now - primaryBeatDeck.lastBeatTime) / period))
+            masterBeatPhase = Float(primaryBeatDeck.beatCount % 1024) + Float(frac)
+        } else {
+            masterBeatPhase = context.elapsedSeconds * 2.0 // 120 BPM fallback
+        }
+
         let d2FXMode = snapshot.linkDeckFX ? snapshot.fxMode : snapshot.deck2FXMode
         let d2FXAmt = snapshot.linkDeckFX ? snapshot.fxAmount : snapshot.deck2FXAmount
         let d2FXPar = snapshot.linkDeckFX ? snapshot.fxParam : snapshot.deck2FXParam
@@ -380,6 +404,10 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             deck2EQLow: snapshot.deck2.eqLow,
             deck2EQMid: snapshot.deck2.eqMid,
             deck2EQHigh: snapshot.deck2.eqHigh,
+            beatSyncFXEnabled: snapshot.beatSyncFXEnabled ? 1 : 0,
+            masterBeatPhase: masterBeatPhase,
+            deck1Zoom: snapshot.deck1Zoom,
+            deck2Zoom: snapshot.deck2Zoom,
             pad0: 0
         )
 
@@ -448,6 +476,10 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
             vjLoopMode: Int32(snapshot.vjLoopMode.rawValue),
             vjLoopAspect: loopAspect,
             vjLoopOpacity: snapshot.vjLoopOpacity,
+            deck1Brightness: snapshot.deck1Brightness,
+            deck2Brightness: snapshot.deck2Brightness,
+            deck1Contrast: snapshot.deck1Contrast,
+            deck2Contrast: snapshot.deck2Contrast,
             pad1: 0
         )
 
@@ -463,16 +495,53 @@ public final class MetalCompositorRenderer: NSObject, MTKViewDelegate {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         encoder.endEncoding()
 
+        // Optional zero-copy 1080p hardware recording pass when Video Mix Recorder is active
+        var recPixelBuffer: CVPixelBuffer?
+        var retainedCVRec: CVMetalTexture?
+        if viewMode == .master,
+           let capture = context.recorder.checkoutPixelBufferForCapture(hostTime: now),
+           let (recTex, cvRec) = context.makeMetalTexture(from: capture.pixelBuffer) {
+            let recPass = MTLRenderPassDescriptor()
+            recPass.colorAttachments[0].texture = recTex
+            recPass.colorAttachments[0].loadAction = .dontCare
+            recPass.colorAttachments[0].storeAction = .store
+            if let recEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: recPass) {
+                var recUniforms = uniforms
+                recUniforms.outputAspect = Float(capture.width) / max(1.0, Float(capture.height))
+                recEncoder.setRenderPipelineState(context.pipelineState)
+                recEncoder.setFragmentTexture(tex1, index: 0)
+                recEncoder.setFragmentTexture(tex2, index: 1)
+                recEncoder.setFragmentTexture(logoState.texture, index: 2)
+                recEncoder.setFragmentTexture(textState.texture, index: 3)
+                recEncoder.setFragmentTexture(camTex, index: 4)
+                recEncoder.setFragmentTexture(loopTex, index: 5)
+                recEncoder.setFragmentBytes(&recUniforms, length: MemoryLayout<CompositorUniforms>.stride, index: 0)
+                recEncoder.setFragmentBytes(&overlayUniforms, length: MemoryLayout<OverlayUniforms>.stride, index: 1)
+                recEncoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+                recEncoder.endEncoding()
+                recPixelBuffer = capture.pixelBuffer
+                retainedCVRec = cvRec
+            }
+        }
+
         // Keep CVMetalTexture objects alive until GPU finishes sampling
         let keepAlive1 = retainedCVTex1
         let keepAlive2 = retainedCVTex2
         let keepAliveCam = retainedCVCam
         let keepAliveLoop = retainedCVLoop
+        let keepAliveRec = retainedCVRec
+        let recPBToSubmit = recPixelBuffer
+        let recRef = context.recorder
+        let captureTime = now
         commandBuffer.addCompletedHandler { _ in
             _ = keepAlive1
             _ = keepAlive2
             _ = keepAliveCam
             _ = keepAliveLoop
+            _ = keepAliveRec
+            if let pb = recPBToSubmit {
+                recRef.submitRenderedPixelBuffer(pb, hostTime: captureTime)
+            }
         }
 
         commandBuffer.present(drawable)

@@ -1,0 +1,105 @@
+<!DOCTYPE template>
+<!--
+  Modern Scratch 2x4 Color-Coded Performance Hotcue Pads + 2x4 Auto-Loop Grid
+  Variables: group
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>ScratchPadsColumn</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Hotcues Row 1 (Pads 1..4) -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,30f</Size>
+        <Children>
+          <HotcueButton><ObjectName>ScratchPad1</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>1</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>1</Text></State><State><Number>1</Number><Text>1</Text></State><State><Number>2</Number><Text>1</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad2</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>2</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>2</Text></State><State><Number>1</Number><Text>2</Text></State><State><Number>2</Number><Text>2</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad3</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>3</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>3</Text></State><State><Number>1</Number><Text>3</Text></State><State><Number>2</Number><Text>3</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad4</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>4</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>4</Text></State><State><Number>1</Number><Text>4</Text></State><State><Number>2</Number><Text>4</Text></State></HotcueButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,4f</Size></WidgetGroup>
+
+      <!-- Hotcues Row 2 (Pads 5..8) -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,30f</Size>
+        <Children>
+          <HotcueButton><ObjectName>ScratchPad5</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>5</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>5</Text></State><State><Number>1</Number><Text>5</Text></State><State><Number>2</Number><Text>5</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad6</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>6</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>6</Text></State><State><Number>1</Number><Text>6</Text></State><State><Number>2</Number><Text>6</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad7</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>7</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>7</Text></State><State><Number>1</Number><Text>7</Text></State><State><Number>2</Number><Text>7</Text></State></HotcueButton>
+          <WidgetGroup><Size>4f,1f</Size></WidgetGroup>
+          <HotcueButton><ObjectName>ScratchPad8</ObjectName><Size>1me,28f</Size><Group><Variable name="group"/></Group><Hotcue>8</Hotcue><NumberStates>3</NumberStates><State><Number>0</Number><Text>8</Text></State><State><Number>1</Number><Text>8</Text></State><State><Number>2</Number><Text>8</Text></State></HotcueButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,8f</Size></WidgetGroup>
+
+      <!-- Auto-Loop Row 1: 1/8  1/4  1/2  1 -->
+      <WidgetGroup>
+        <ObjectName>LoopGridBox</ObjectName>
+        <Layout>vertical</Layout>
+        <Size>1me,56f</Size>
+        <Children>
+          <WidgetGroup>
+            <Layout>horizontal</Layout>
+            <Size>1me,26f</Size>
+            <Children>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>1/8</Text></State><State><Number>1</Number><Text>1/8</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_0.125_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_0.125_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>1/4</Text></State><State><Number>1</Number><Text>1/4</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_0.25_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_0.25_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>1/2</Text></State><State><Number>1</Number><Text>1/2</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_0.5_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_0.5_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>1</Text></State><State><Number>1</Number><Text>1</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_1_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_1_enabled</ConfigKey></Connection></PushButton>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup><Size>1f,3f</Size></WidgetGroup>
+
+          <!-- Auto-Loop Row 2: 2  4  8  16 -->
+          <WidgetGroup>
+            <Layout>horizontal</Layout>
+            <Size>1me,26f</Size>
+            <Children>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>2</Text></State><State><Number>1</Number><Text>2</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_2_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_2_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>4</Text></State><State><Number>1</Number><Text>4</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_4_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_4_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>8</Text></State><State><Number>1</Number><Text>8</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_8_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_8_enabled</ConfigKey></Connection></PushButton>
+              <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+              <PushButton><ObjectName>ScratchLoopBtn</ObjectName><Size>1me,24f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>16</Text></State><State><Number>1</Number><Text>16</Text></State><Connection><ConfigKey><Variable name="group"/>,beatloop_16_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,beatloop_16_enabled</ConfigKey></Connection></PushButton>
+            </Children>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+
+      <!-- Bottom Quick Utility Row: KEYLOCK / SLIP / QUANT / RELOOP -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,22f</Size>
+        <Children>
+          <PushButton><ObjectName>MiniToggle</ObjectName><TooltipId>keylock</TooltipId><Size>1me,20f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>KEYLOCK</Text></State><State><Number>1</Number><Text>KEYLOCK</Text></State><Connection><ConfigKey><Variable name="group"/>,keylock</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+          <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+          <PushButton><ObjectName>MiniToggle</ObjectName><TooltipId>slip_mode</TooltipId><Size>1me,20f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>SLIP</Text></State><State><Number>1</Number><Text>SLIP</Text></State><Connection><ConfigKey><Variable name="group"/>,slip_enabled</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+          <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+          <PushButton><ObjectName>MiniToggle</ObjectName><TooltipId>quantize</TooltipId><Size>1me,20f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>QUANT</Text></State><State><Number>1</Number><Text>QUANT</Text></State><Connection><ConfigKey><Variable name="group"/>,quantize</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+          <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+          <PushButton><ObjectName>ScratchLoopBtn</ObjectName><TooltipId>reloop_toggle</TooltipId><Size>1me,20f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>RELOOP</Text></State><State><Number>1</Number><Text>LOOP ON</Text></State><Connection><ConfigKey><Variable name="group"/>,reloop_toggle</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection><Connection><ConfigKey><Variable name="group"/>,loop_enabled</ConfigKey></Connection></PushButton>
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

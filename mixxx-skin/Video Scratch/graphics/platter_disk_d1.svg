@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
+  <!-- QtSvg Tiny 1.2 safe layered concentric rings (no radialGradient fallback issues) -->
+  <circle cx="70" cy="70" r="68" fill="#0d0f16" stroke="#2a3146" stroke-width="2"/>
+  <circle cx="70" cy="70" r="63" fill="none" stroke="#00d6ff" stroke-opacity="0.45" stroke-width="4"/>
+  <circle cx="70" cy="70" r="57" fill="#dce2ee" stroke="#9aa5bc" stroke-width="1.5"/>
+  <circle cx="70" cy="70" r="52" fill="#eef2fa"/>
+  <circle cx="70" cy="70" r="44" fill="none" stroke="#cfd7e6" stroke-width="1"/>
+  <circle cx="70" cy="70" r="34" fill="#f7f9fd"/>
+</svg>

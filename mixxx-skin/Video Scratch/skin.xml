@@ -1,0 +1,385 @@
+<!DOCTYPE skin>
+<!--
+  Video Scratch — Modern Vertical Waveform & Video Dock Skin for Mixxx 2.4 / 2.5
+  Features:
+    - Touching twin vertical scrolling waveforms + outer slim vertical overviews
+    - Mirrored luminous Scratch spinning disks with BPM, Pitch % & Time overlaid
+    - 2x4 color-coded Scratch performance hotcue pads + 2x4 auto-loop grid (1/8..16)
+    - Switchable Left & Right Side Wings beside the Video Dock:
+        0 = Desk Mixer (Deck 1 & 2 EQ, Kills, Filter, Gain, PFL, Volume Faders + Crossfader)
+        1 = Live 8-Pad Sampler Bank (Samplers 1-4 Left, 5-8 Right)
+        2 = Audio FX Units (Unit 1 Left, Unit 2 Right)
+        3 = Minimal (Empty dark flanks for live controller sets)
+    - 1-click switch between Center Video Strip (Layout 0) and Top-Center Video Bay (Layout 1)
+-->
+<skin>
+  <manifest>
+    <title>Video Scratch</title>
+    <author>MixxxVision Project</author>
+    <version>0.5.0</version>
+    <description>Modern vertical-waveform skin with luminous spinning disks, 2x4 color pads, Video Dock, and switchable Mixer / Samplers / FX side wings.</description>
+    <language>en</language>
+    <license>MIT</license>
+
+    <attributes>
+      <attribute config_key="[App],num_decks">2</attribute>
+      <attribute config_key="[App],num_samplers">8</attribute>
+      <!-- 0 = Center Video Strip, 1 = Top-Center Video Bay -->
+      <attribute persist="true" config_key="[MixxxVision],video_dock_layout">0</attribute>
+      <attribute persist="true" config_key="[MixxxVision],show_video_dock">1</attribute>
+      <!-- 0 = Desk Mixer, 1 = Samplers (1-8), 2 = Audio FX Units, 3 = Minimal -->
+      <attribute persist="true" config_key="[MixxxVision],side_wing_mode">0</attribute>
+      <attribute config_key="[MixxxVision],always_on">1</attribute>
+      <attribute config_key="[MixxxVision],always_off">0</attribute>
+      <attribute persist="true" config_key="[Skin],show_spinnies">1</attribute>
+      <attribute persist="true" config_key="[Skin],show_coverart">1</attribute>
+      <attribute persist="true" config_key="[Skin],show_library_coverart">1</attribute>
+      <attribute persist="true" config_key="[Skin],show_intro_outro_cues">1</attribute>
+      <attribute config_key="[Skin],show_maximized_library">0</attribute>
+    </attributes>
+  </manifest>
+
+  <ObjectName>Mixxx</ObjectName>
+  <Style src="skin:style.qss"/>
+
+  <MinimumSize>1180,680</MinimumSize>
+  <SizePolicy>me,me</SizePolicy>
+  <Layout>vertical</Layout>
+
+  <Children>
+    <!-- Singletons instantiated once so layout switches never duplicate GL contexts -->
+    <SingletonDefinition>
+      <ObjectName>Deck1_Src</ObjectName>
+      <Children><Template src="skin:deck_left.xml"/></Children>
+    </SingletonDefinition>
+
+    <SingletonDefinition>
+      <ObjectName>Deck2_Src</ObjectName>
+      <Children><Template src="skin:deck_right.xml"/></Children>
+    </SingletonDefinition>
+
+    <SingletonDefinition>
+      <ObjectName>Wave1_Src</ObjectName>
+      <Children>
+        <Template src="skin:waveform_vertical.xml">
+          <SetVariable name="chanNum">1</SetVariable>
+          <SetVariable name="WaveId">VerticalWave1</SetVariable>
+          <SetVariable name="PlayPosColor">#00D6FF</SetVariable>
+          <SetVariable name="OverviewLeftKey">[MixxxVision],always_on</SetVariable>
+          <SetVariable name="OverviewRightKey">[MixxxVision],always_off</SetVariable>
+        </Template>
+      </Children>
+    </SingletonDefinition>
+
+    <SingletonDefinition>
+      <ObjectName>Wave2_Src</ObjectName>
+      <Children>
+        <Template src="skin:waveform_vertical.xml">
+          <SetVariable name="chanNum">2</SetVariable>
+          <SetVariable name="WaveId">VerticalWave2</SetVariable>
+          <SetVariable name="PlayPosColor">#FF7D1F</SetVariable>
+          <SetVariable name="OverviewLeftKey">[MixxxVision],always_off</SetVariable>
+          <SetVariable name="OverviewRightKey">[MixxxVision],always_on</SetVariable>
+        </Template>
+      </Children>
+    </SingletonDefinition>
+
+    <SingletonDefinition>
+      <ObjectName>LibrarySingleton</ObjectName>
+      <Children><Template src="skin:library.xml"/></Children>
+    </SingletonDefinition>
+
+    <!-- Main Skin Container -->
+    <WidgetGroup>
+      <ObjectName>SkinContainer</ObjectName>
+      <Layout>vertical</Layout>
+      <SizePolicy>me,me</SizePolicy>
+      <Children>
+
+        <Template src="skin:topbar.xml"/>
+
+        <!-- Outer Stack: Performance View (0) vs Maximized Library (1) -->
+        <WidgetStack currentpage="[Skin],show_maximized_library">
+          <SizePolicy>me,me</SizePolicy>
+          <Children>
+
+            <!-- PAGE 0: Performance View (Center Strip vs Top Video Bay) -->
+            <WidgetStack currentpage="[MixxxVision],video_dock_layout">
+              <SizePolicy>me,me</SizePolicy>
+              <Children>
+
+                <!-- LAYOUT 0: Video Scratch Touching Vertical Waveforms + Center Video Dock Flanked by Switchable Side Wings -->
+                <WidgetGroup>
+                  <ObjectName>LayoutStripRoot</ObjectName>
+                  <Layout>vertical</Layout>
+                  <SizePolicy>me,me</SizePolicy>
+                  <Children>
+
+                    <!-- Top Performance Row -->
+                    <WidgetGroup>
+                      <ObjectName>ScratchTopDecksRow</ObjectName>
+                      <Layout>horizontal</Layout>
+                      <MinimumSize>1160,242</MinimumSize>
+                      <MaximumSize>-1,264</MaximumSize>
+                      <SizePolicy>me,f</SizePolicy>
+                      <Children>
+                        <SingletonContainer><ObjectName>Deck1_Src</ObjectName></SingletonContainer>
+
+                        <WidgetGroup>
+                          <ObjectName>TouchingWavesBox</ObjectName>
+                          <Layout>horizontal</Layout>
+                          <MinimumSize>210,234</MinimumSize>
+                          <MaximumSize>264,264</MaximumSize>
+                          <SizePolicy>me,me</SizePolicy>
+                          <Children>
+                            <SingletonContainer><ObjectName>Wave1_Src</ObjectName></SingletonContainer>
+                            <WidgetGroup><ObjectName>WaveCenterHairline</ObjectName><Size>1f,-1me</Size></WidgetGroup>
+                            <SingletonContainer><ObjectName>Wave2_Src</ObjectName></SingletonContainer>
+                          </Children>
+                        </WidgetGroup>
+
+                        <SingletonContainer><ObjectName>Deck2_Src</ObjectName></SingletonContainer>
+                      </Children>
+                    </WidgetGroup>
+
+                    <!-- Middle Performance Strip: [LEFT WING] | [MIXXXVISION VIDEO DOCK + CROSSFADER] | [RIGHT WING] -->
+                    <WidgetGroup>
+                      <ObjectName>VideoDockStripWrapper</ObjectName>
+                      <Layout>horizontal</Layout>
+                      <Size>1me,224f</Size>
+                      <Children>
+
+                        <!-- LEFT SIDE WING (Switches between Deck 1 Mixer / Samplers 1-4 / FX Unit 1 / Minimal) -->
+                        <WidgetStack currentpage="[MixxxVision],side_wing_mode">
+                          <MinimumSize>210,214</MinimumSize>
+                          <SizePolicy>me,f</SizePolicy>
+                          <Children>
+                            <Template src="skin:wing_mixer.xml">
+                              <SetVariable name="chanNum">1</SetVariable>
+                              <SetVariable name="WingId">SideWingDeck1</SetVariable>
+                              <SetVariable name="AccentLabel">DECK 1 MIXER</SetVariable>
+                            </Template>
+                            <Template src="skin:wing_samplers.xml">
+                              <SetVariable name="WingId">SideWingDeck1</SetVariable>
+                              <SetVariable name="HeaderText">SAMPLERS 1–4</SetVariable>
+                              <SetVariable name="s1">1</SetVariable>
+                              <SetVariable name="s2">2</SetVariable>
+                              <SetVariable name="s3">3</SetVariable>
+                              <SetVariable name="s4">4</SetVariable>
+                            </Template>
+                            <Template src="skin:wing_fx.xml">
+                              <SetVariable name="fxNum">1</SetVariable>
+                              <SetVariable name="WingId">SideWingDeck1</SetVariable>
+                              <SetVariable name="HeaderText">FX UNIT 1</SetVariable>
+                            </Template>
+                            <WidgetGroup><SizePolicy>me,me</SizePolicy></WidgetGroup>
+                          </Children>
+                        </WidgetStack>
+
+                        <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+                        <!-- CENTER: Recessed MixxxVision Video Dock + Compact Crossfader below -->
+                        <WidgetGroup>
+                          <Layout>vertical</Layout>
+                          <MinimumSize>696,216</MinimumSize>
+                          <MaximumSize>860,216</MaximumSize>
+                          <SizePolicy>me,f</SizePolicy>
+                          <Children>
+                            <WidgetGroup>
+                              <ObjectName>VideoDockBay</ObjectName>
+                              <Layout>vertical</Layout>
+                              <Size>1me,190f</Size>
+                              <Children>
+                                <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+                                <Label>
+                                  <ObjectName>VideoDockTitle</ObjectName>
+                                  <Text>MIXXXVISION VIDEO DOCK  •  CENTER STRIP</Text>
+                                  <Alignment>center</Alignment>
+                                  <Size>1me,20f</Size>
+                                </Label>
+                                <Label>
+                                  <ObjectName>VideoDockHint</ObjectName>
+                                  <Text>Press Shift+Cmd+P in MixxxVision and click Dock: Strip</Text>
+                                  <Alignment>center</Alignment>
+                                  <Size>1me,18f</Size>
+                                </Label>
+                                <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+                              </Children>
+                            </WidgetGroup>
+
+                            <!-- Ultra-Slim Crossfader Bar (super handy when testing at desk!) -->
+                            <WidgetGroup>
+                              <ObjectName>CompactXfaderBar</ObjectName>
+                              <Layout>horizontal</Layout>
+                              <Size>1me,24f</Size>
+                              <Children>
+                                <Label><ObjectName>Deck1MiniLabel</ObjectName><Text>D1</Text><Size>22f,18f</Size><Alignment>center</Alignment></Label>
+                                <SliderComposed>
+                                  <ObjectName>ScratchCrossfader</ObjectName>
+                                  <TooltipId>crossfader</TooltipId>
+                                  <Size>1me,18f</Size>
+                                  <Handle scalemode="STRETCH_ASPECT">skin:graphics/xfader_handle.svg</Handle>
+                                  <Slider scalemode="STRETCH">skin:graphics/xfader_scale.svg</Slider>
+                                  <Horizontal>true</Horizontal>
+                                  <Connection><ConfigKey>[Master],crossfader</ConfigKey></Connection>
+                                </SliderComposed>
+                                <Label><ObjectName>Deck2MiniLabel</ObjectName><Text>D2</Text><Size>22f,18f</Size><Alignment>center</Alignment></Label>
+                              </Children>
+                            </WidgetGroup>
+                          </Children>
+                        </WidgetGroup>
+
+                        <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+                        <!-- RIGHT SIDE WING (Switches between Deck 2 Mixer / Samplers 5-8 / FX Unit 2 / Minimal) -->
+                        <WidgetStack currentpage="[MixxxVision],side_wing_mode">
+                          <MinimumSize>210,214</MinimumSize>
+                          <SizePolicy>me,f</SizePolicy>
+                          <Children>
+                            <Template src="skin:wing_mixer.xml">
+                              <SetVariable name="chanNum">2</SetVariable>
+                              <SetVariable name="WingId">SideWingDeck2</SetVariable>
+                              <SetVariable name="AccentLabel">DECK 2 MIXER</SetVariable>
+                            </Template>
+                            <Template src="skin:wing_samplers.xml">
+                              <SetVariable name="WingId">SideWingDeck2</SetVariable>
+                              <SetVariable name="HeaderText">SAMPLERS 5–8</SetVariable>
+                              <SetVariable name="s1">5</SetVariable>
+                              <SetVariable name="s2">6</SetVariable>
+                              <SetVariable name="s3">7</SetVariable>
+                              <SetVariable name="s4">8</SetVariable>
+                            </Template>
+                            <Template src="skin:wing_fx.xml">
+                              <SetVariable name="fxNum">2</SetVariable>
+                              <SetVariable name="WingId">SideWingDeck2</SetVariable>
+                              <SetVariable name="HeaderText">FX UNIT 2</SetVariable>
+                            </Template>
+                            <WidgetGroup><SizePolicy>me,me</SizePolicy></WidgetGroup>
+                          </Children>
+                        </WidgetStack>
+
+                      </Children>
+                      <Connection>
+                        <ConfigKey persist="true">[MixxxVision],show_video_dock</ConfigKey>
+                        <BindProperty>visible</BindProperty>
+                      </Connection>
+                    </WidgetGroup>
+
+                    <!-- Full-Width Scratch Library & Crates -->
+                    <SingletonContainer><ObjectName>LibrarySingleton</ObjectName></SingletonContainer>
+
+                  </Children>
+                </WidgetGroup>
+
+                <!-- LAYOUT 1: Top-Center Video Bay + Touching Vertical Waveforms (Max Library Space) -->
+                <WidgetGroup trigger="[MixxxVision],video_dock_layout" on_hide_select="0">
+                  <ObjectName>LayoutTopBayRoot</ObjectName>
+                  <Layout>vertical</Layout>
+                  <SizePolicy>me,me</SizePolicy>
+                  <Children>
+
+                    <WidgetGroup>
+                      <ObjectName>TopBayDecksRow</ObjectName>
+                      <Layout>horizontal</Layout>
+                      <MinimumSize>1160,248</MinimumSize>
+                      <MaximumSize>-1,268</MaximumSize>
+                      <SizePolicy>me,f</SizePolicy>
+                      <Children>
+                        <SingletonContainer><ObjectName>Deck1_Src</ObjectName></SingletonContainer>
+
+                        <WidgetGroup>
+                          <ObjectName>TouchingWavesBox</ObjectName>
+                          <Layout>horizontal</Layout>
+                          <MinimumSize>196,236</MinimumSize>
+                          <MaximumSize>236,268</MaximumSize>
+                          <SizePolicy>me,me</SizePolicy>
+                          <Children>
+                            <SingletonContainer><ObjectName>Wave1_Src</ObjectName></SingletonContainer>
+                            <WidgetGroup><ObjectName>WaveCenterHairline</ObjectName><Size>1f,-1me</Size></WidgetGroup>
+                            <SingletonContainer><ObjectName>Wave2_Src</ObjectName></SingletonContainer>
+                          </Children>
+                        </WidgetGroup>
+
+                        <WidgetGroup>
+                          <ObjectName>TopBayCenterColumn</ObjectName>
+                          <Layout>vertical</Layout>
+                          <MinimumSize>480,240</MinimumSize>
+                          <MaximumSize>680,268</MaximumSize>
+                          <SizePolicy>me,me</SizePolicy>
+                          <Children>
+                            <WidgetGroup>
+                              <ObjectName>VideoDockBay</ObjectName>
+                              <Layout>vertical</Layout>
+                              <SizePolicy>me,me</SizePolicy>
+                              <Children>
+                                <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+                                <Label>
+                                  <ObjectName>VideoDockTitle</ObjectName>
+                                  <Text>MIXXXVISION VIDEO DOCK  •  TOP BAY</Text>
+                                  <Alignment>center</Alignment>
+                                  <Size>1me,20f</Size>
+                                </Label>
+                                <Label>
+                                  <ObjectName>VideoDockHint</ObjectName>
+                                  <Text>Press Shift+Cmd+P in MixxxVision and click Dock: Top</Text>
+                                  <Alignment>center</Alignment>
+                                  <Size>1me,18f</Size>
+                                </Label>
+                                <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+                              </Children>
+                              <Connection>
+                                <ConfigKey persist="true">[MixxxVision],show_video_dock</ConfigKey>
+                                <BindProperty>visible</BindProperty>
+                              </Connection>
+                            </WidgetGroup>
+
+                            <WidgetGroup>
+                              <ObjectName>CompactXfaderBar</ObjectName>
+                              <Layout>horizontal</Layout>
+                              <Size>1me,26f</Size>
+                              <Children>
+                                <Label><ObjectName>Deck1MiniLabel</ObjectName><Text>D1</Text><Size>22f,20f</Size><Alignment>center</Alignment></Label>
+                                <SliderComposed>
+                                  <ObjectName>ScratchCrossfader</ObjectName>
+                                  <TooltipId>crossfader</TooltipId>
+                                  <Size>1me,20f</Size>
+                                  <Handle scalemode="STRETCH_ASPECT">skin:graphics/xfader_handle.svg</Handle>
+                                  <Slider scalemode="STRETCH">skin:graphics/xfader_scale.svg</Slider>
+                                  <Horizontal>true</Horizontal>
+                                  <Connection><ConfigKey>[Master],crossfader</ConfigKey></Connection>
+                                </SliderComposed>
+                                <Label><ObjectName>Deck2MiniLabel</ObjectName><Text>D2</Text><Size>22f,20f</Size><Alignment>center</Alignment></Label>
+                              </Children>
+                            </WidgetGroup>
+                          </Children>
+                        </WidgetGroup>
+
+                        <SingletonContainer><ObjectName>Deck2_Src</ObjectName></SingletonContainer>
+                      </Children>
+                    </WidgetGroup>
+
+                    <SingletonContainer><ObjectName>LibrarySingleton</ObjectName></SingletonContainer>
+
+                  </Children>
+                </WidgetGroup>
+
+              </Children>
+            </WidgetStack>
+
+            <!-- PAGE 1: Maximized Fullscreen Library View -->
+            <WidgetGroup trigger="[Skin],show_maximized_library" on_hide_select="0">
+              <ObjectName>MaximizedLibraryRoot</ObjectName>
+              <Layout>vertical</Layout>
+              <SizePolicy>me,me</SizePolicy>
+              <Children>
+                <SingletonContainer><ObjectName>LibrarySingleton</ObjectName></SingletonContainer>
+              </Children>
+            </WidgetGroup>
+
+          </Children>
+        </WidgetStack>
+
+      </Children>
+    </WidgetGroup>
+  </Children>
+</skin>

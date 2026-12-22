@@ -1,0 +1,155 @@
+<!DOCTYPE template>
+<!-- Ultra-Clean Modern Top Bar for Video Scratch Skin (zero text clipping) -->
+<Template>
+  <WidgetGroup>
+    <ObjectName>TopBar</ObjectName>
+    <Layout>horizontal</Layout>
+    <Size>1me,36f</Size>
+    <Children>
+
+      <!-- Brand Title -->
+      <Label>
+        <ObjectName>BrandBadge</ObjectName>
+        <Text>MIXXXVISION</Text>
+        <Size>124f,24f</Size>
+        <Alignment>center</Alignment>
+      </Label>
+
+      <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+      <!-- 1-Click Layout Switcher: Strip (0) <-> Top Bay (1) -->
+      <PushButton>
+        <ObjectName>TopBarToggle</ObjectName>
+        <Size>114f,24f</Size>
+        <NumberStates>2</NumberStates>
+        <State><Number>0</Number><Text>CENTER STRIP</Text></State>
+        <State><Number>1</Number><Text>TOP VIDEO BAY</Text></State>
+        <Connection>
+          <ConfigKey persist="true">[MixxxVision],video_dock_layout</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+
+      <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+      <!-- Show / Hide Video Dock Bay -->
+      <PushButton>
+        <ObjectName>TopBarAccentToggle</ObjectName>
+        <Size>92f,24f</Size>
+        <NumberStates>2</NumberStates>
+        <State><Number>0</Number><Text>DOCK: OFF</Text></State>
+        <State><Number>1</Number><Text>DOCK: ON</Text></State>
+        <Connection>
+          <ConfigKey persist="true">[MixxxVision],show_video_dock</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+
+      <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+      <!-- 4-Mode Side Wings Switcher: MIXER (Desk Test) / SAMPLERS (8 Pads) / FX UNITS / OFF -->
+      <PushButton>
+        <ObjectName>WingModeToggle</ObjectName>
+        <Size>138f,24f</Size>
+        <NumberStates>4</NumberStates>
+        <State><Number>0</Number><Text>WINGS: MIXER</Text></State>
+        <State><Number>1</Number><Text>WINGS: SAMPLERS</Text></State>
+        <State><Number>2</Number><Text>WINGS: FX UNITS</Text></State>
+        <State><Number>3</Number><Text>WINGS: MINIMAL</Text></State>
+        <Connection>
+          <ConfigKey persist="true">[MixxxVision],side_wing_mode</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+
+      <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+
+      <!-- Maximize Library Button -->
+      <PushButton>
+        <ObjectName>TopBarToggle</ObjectName>
+        <Size>84f,24f</Size>
+        <NumberStates>2</NumberStates>
+        <State><Number>0</Number><Text>LIBRARY</Text></State>
+        <State><Number>1</Number><Text>DECKS</Text></State>
+        <Connection>
+          <ConfigKey>[Skin],show_maximized_library</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+      </PushButton>
+
+      <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+
+      <!-- Compact Master Stereo VU Meter -->
+      <Label>
+        <ObjectName>TopBarMutedLabel</ObjectName>
+        <Text>MASTER</Text>
+        <Size>52f,20f</Size>
+        <Alignment>right</Alignment>
+      </Label>
+      <WidgetGroup><Size>6f,1f</Size></WidgetGroup>
+      <WidgetGroup>
+        <ObjectName>MasterVuBox</ObjectName>
+        <Layout>vertical</Layout>
+        <Size>96f,14f</Size>
+        <Children>
+          <VuMeter>
+            <Size>96f,6f</Size>
+            <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+            <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+            <Horizontal>true</Horizontal>
+            <PeakHoldSize>4</PeakHoldSize>
+            <PeakHoldTime>600</PeakHoldTime>
+            <Connection><ConfigKey>[Main],vu_meter_left</ConfigKey></Connection>
+          </VuMeter>
+          <WidgetGroup><Size>1f,2f</Size></WidgetGroup>
+          <VuMeter>
+            <Size>96f,6f</Size>
+            <PathVu>skins:Tango/graphics/vumeter_level_over.png</PathVu>
+            <PathBack>skins:Tango/graphics/vumeter_level.png</PathBack>
+            <Horizontal>true</Horizontal>
+            <PeakHoldSize>4</PeakHoldSize>
+            <PeakHoldTime>600</PeakHoldTime>
+            <Connection><ConfigKey>[Main],vu_meter_right</ConfigKey></Connection>
+          </VuMeter>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>10f,1f</Size></WidgetGroup>
+
+      <!-- Record Toggle -->
+      <PushButton>
+        <ObjectName>RecButton</ObjectName>
+        <TooltipId>recording</TooltipId>
+        <Size>50f,24f</Size>
+        <NumberStates>3</NumberStates>
+        <State><Number>0</Number><Text>REC</Text></State>
+        <State><Number>1</Number><Text>REC</Text></State>
+        <State><Number>2</Number><Text>REC</Text></State>
+        <Connection>
+          <ConfigKey>[Recording],toggle_recording</ConfigKey>
+          <EmitOnPressAndRelease>true</EmitOnPressAndRelease>
+          <ButtonState>LeftButton</ButtonState>
+        </Connection>
+        <Connection>
+          <ConfigKey>[Recording],status</ConfigKey>
+        </Connection>
+      </PushButton>
+
+      <WidgetGroup><Size>8f,1f</Size></WidgetGroup>
+
+      <!-- Live Booth Clock -->
+      <Time>
+        <ObjectName>BoothClock</ObjectName>
+        <TooltipId>time</TooltipId>
+        <Size>58f,24f</Size>
+        <Alignment>center</Alignment>
+        <ShowSeconds>false</ShowSeconds>
+      </Time>
+
+    </Children>
+  </WidgetGroup>
+</Template>

@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/tombruton87/MixxxVision/releases/latest">
-    <img alt="Download DMG" src="https://img.shields.io/badge/Download-MixxxVision%20v0.4.0%20DMG-00B8D4?style=for-the-badge&logo=apple" />
+    <img alt="Download DMG" src="https://img.shields.io/badge/Download-MixxxVision%20v0.5.0%20DMG-00B8D4?style=for-the-badge&logo=apple" />
   </a>
   <a href="https://tombruton87.github.io/MixxxVision/">
     <img alt="Documentation" src="https://img.shields.io/badge/Docs%20%26%20Tutorials-GitHub%20Pages-6c47ff?style=for-the-badge" />
@@ -33,22 +33,16 @@
 
 ## Quick Install (Recommended — DMG, No Coding Tools Needed)
 
-**[Download MixxxVision-0.4.0-arm64.dmg](https://github.com/tombruton87/MixxxVision/releases/download/v0.4.0/MixxxVision-0.4.0-arm64.dmg)** &nbsp;|&nbsp; [All Releases](https://github.com/tombruton87/MixxxVision/releases) &nbsp;|&nbsp; [Full Setup Guide](https://tombruton87.github.io/MixxxVision/setup.html)
+**[Download MixxxVision-0.5.0-arm64.dmg](https://github.com/tombruton87/MixxxVision/releases/download/v0.5.0/MixxxVision-0.5.0-arm64.dmg)** &nbsp;|&nbsp; [All Releases](https://github.com/tombruton87/MixxxVision/releases) &nbsp;|&nbsp; [Full Setup Guide](https://tombruton87.github.io/MixxxVision/setup.html)
 
 ### 1. Install `MixxxVision.app`
-1. Open **`MixxxVision-0.4.0-arm64.dmg`** and drag **`MixxxVision.app`** into **`Applications`**.
+1. Open **`MixxxVision-0.5.0-arm64.dmg`** and drag **`MixxxVision.app`** into **`Applications`**.
 2. **First launch (unsigned open-source build):** Right-click `MixxxVision.app` in Applications → **Open** → **Open** (or run `xattr -cr /Applications/MixxxVision.app` in Terminal once).
 
-### 2. Enable IAC Driver & Install the Mixxx Bridge (1-Click!)
-1. Launch **MixxxVision**, click the **MIDI dropdown** in the top bar, and click **`Install Mixxx Bridge Files… (1-Click)`** — MixxxVision automatically installs the bundled `MixxxVideoBridge.midi.xml` and `MixxxVideoBridge.js` straight into Mixxx's `controllers/` folder.
-2. In the same menu, click **`Open macOS Audio MIDI Setup…`**, press **`⌘2`** (**Window → Show MIDI Studio**), double-click **IAC Driver**, check **Device is online**, and click **Apply**.
-3. Fully quit (`⌘Q`) and relaunch **Mixxx**.
-4. In **Mixxx → Preferences → Controllers**, select **IAC Driver Bus 1** on the left, check **Enabled**, choose **MixxxVideoBridge (IAC Driver)** under **Load Mapping**, and click **OK**. *(Your existing hardware DJ controller remains completely untouched.)*
-
-### 3. Auto-Load Your Music Videos
-1. Open **MixxxVision** first, then launch **Mixxx**.
-2. Click **`Set Video Folder / DB Access`** in MixxxVision's top bar once and select the folder(s) containing your `.mp4` / `.mov` / `.m4v` music videos.
-3. Load any video onto Deck 1 or Deck 2 in Mixxx — it auto-loads and tracks live!
+### 2. Follow the Built-In 4-Step Setup Checklist (Under 2 Minutes!)
+1. Launch **MixxxVision** — the built-in **4-Step Setup Checklist** guides you through enabling macOS **IAC Driver**, 1-click **Install Mixxx Bridge Files**, optional 1-click **Install Video Scratch Skin** (vertical waveforms + dedicated MixxxVision Video Dock), and adding your music video folder.
+2. Fully quit (`⌘Q`) and relaunch **Mixxx**, enable **IAC Driver Bus 1 → MixxxVideoBridge (IAC Driver)** under **Preferences → Controllers**, and optionally select **`Video Scratch`** under **Preferences → Interface → Skin**.
+3. Load any video (or audio track!) onto Deck 1 or Deck 2 in Mixxx — it auto-loads and tracks live!
 
 ---
 
@@ -61,9 +55,13 @@
 - **26 Pro GPU Metal Transitions + Random Mode:** Cut, Dissolve, Additive, Fade to Black/White, Difference, Multiply, Maximum/Minimum, Luma Wipe, Horizontal/Vertical/Diagonal Wipes, Iris Circle, Barn Doors, Push Slide, Tile Grid, Venetian Blinds, 3D Cube, 3D Flip, Zoom Punch, Swirl Vortex, RGB Split, Pixelate, Strobe Cut, and Blur Dissolve — all with a live Parameter slider.
 - **Per-Deck Live GPU Video FX + Mixxx EQ Reactivity:** 11 live Metal effects (Filter Color, RGB Split, Beat Zoom, Kaleidoscope, Mirror, Strobe, Pixel 8-Bit, VHS Glitch, Neon Edges, Invert/Solarize, Vignette Blur) usable **Linked** or **independently on Deck 1 & Deck 2**, plus **Filter → FX** and **EQ → Video** (Mixxx Low/Mid/High EQ knobs drive bass punch zoom, saturation, and highlight contrast).
 - **Ambient VJ Loop 4-Pad Bank:** Drop up to 4 seamless looping `.mp4`/`.mov` VJ clips into persistent pads (`Pad 1–4`), running either as an **Audio Fallback** behind audio-only tracks or **Override Mix** over Master — triggerable via click or MIDI Learn (Ch 5 CC 38–41).
-- **Always-On-Top Floating Mini-Overlay (`⇧⌘P`) + HDMI Hot-Plug Recovery:** Floats cleanly over **native macOS Fullscreen Mixxx** with fullscreen-safe drawers and resizable previews, remembers your external projector display, automatically re-locks borderless fullscreen if an HDMI cable reconnects, and includes a toggleable **Soundcheck Telemetry HUD (`⇧⌘H`)** (live FPS, sync drift ms, ProRes cache MB).
-- **Graphics Overlays (`⌘5`), Logo Slideshow & Live Camera:** Single transparent PNG logo or **rotating Sponsor Logo Slideshow Folder** (3–60 s smooth fades + Beat Bounce), Text & Scrolling Marquee Ticker, Auto **"Now Playing"** lower-third, **Border Fill**, **Fallback GPU Visualizers** (`Aurora Waves`, `Club Rings`, `Cyber Grid`), **Live Camera / Crowd Cam (`⇧⌘C`)**, **Master Blackout (`⌘B`)**, and **Global A/V Latency Offset (`±250 ms`)**.
-- **MIDI Learn & Passthrough:** 1-click MIDI Learn from any plugged-in hardware MIDI controller plus built-in IAC Channel 5 passthrough (CC 20–42).
+- **Redesigned Hardware Console UI & Custom `Video Scratch` Mixxx Skin:** Obsidian pro console with brushed DJ crossfader, neon timeline scrub bars, beat-reactive broadcast tally rims, live 3-band EQ & bipolar Filter gauges, plus a bundled **1-click `Video Scratch` Mixxx Skin** featuring touching vertical scrolling waveforms, luminous spinning disks, 2×4 colored hotcue pads, switchable Mixer/Samplers/FX side wings, and a recessed **Video Dock** with 1-click Overlay Snap!
+- **Built-In 1080p 60fps Master Video Mix Recorder (`⇧⌘R`):** Zero-copy Metal-to-`AVAssetWriter` hardware H.264 recording straight to `~/Movies/` (with optional audio input / BlackHole loopback capture).
+- **Per-Deck Crop/Zoom, Color Trim & Remember Track-to-Video Pairing:** Kill baked-in black bars (`1.34x` preset or `1.0x–1.6x` zoom) and match brightness/contrast per deck; click **`Link`** to permanently remember any custom video or VJ loop for an audio-only Mixxx track.
+- **BPM-Synced GPU FX, Per-Deck FX & 1-Click Auto Video Crossfade (`⇧⌘X`):** Lock Strobe, Strobe Cut, Beat Zoom, and Kaleidoscope to Mixxx's live beat clock; run independent Deck 1 / Deck 2 FX + **EQ → Video** + **Filter → FX**; trigger smooth 2s/3s/4s Auto Video Crossfades on click or MIDI.
+- **True Menu-Covering Fullscreen (`⌘F`) + HDMI Hot-Plug Recovery + Soundcheck Telemetry HUD (`⇧⌘H`):** Borderless `.screenSaver`-level fullscreen covers 100% of your external projector (zero menu bar or Dock bleed), auto-recovers on HDMI reconnect, and pairs with the first-click-responsive Floating Mini-Overlay (`⇧⌘P`).
+- **4-Step Setup Checklist, Portable Booth Profiles & Update Check:** Guided first-run checklist, 1-click JSON export/import of MIDI maps, overlay presets, VJ pads & track links, plus lightweight GitHub Releases update checks.
+- **MIDI Learn & Passthrough:** 1-click MIDI Learn from any connected hardware MIDI controller plus built-in IAC Channel 5 passthrough (CC 20–44).
 
 ---
 
@@ -85,7 +83,7 @@ Requires macOS 14+ and Apple Command Line Tools (`xcode-select --install`; full 
 git clone https://github.com/tombruton87/MixxxVision.git
 cd MixxxVision
 ./build.sh                 # Builds build/MixxxVision.app
-./package-dmg.sh 0.4.0     # Packages build/MixxxVision-0.4.0-arm64.dmg
+./package-dmg.sh 0.5.0     # Packages build/MixxxVision-0.5.0-arm64.dmg
 open build/MixxxVision.app
 ```
 

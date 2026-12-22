@@ -39,8 +39,10 @@ public final class FloatingOverlayController: NSWindowController {
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
-        panel.isMovableByWindowBackground = true
-        panel.backgroundColor = NSColor(calibratedWhite: 0.07, alpha: 0.95)
+        // CRITICAL: Keep false so macOS doesn't hijack clicks on SwiftUI controls/sliders as window drags!
+        // The transparent 22px top titlebar strip remains natively draggable.
+        panel.isMovableByWindowBackground = false
+        panel.backgroundColor = NSColor(calibratedRed: 0.043, green: 0.047, blue: 0.067, alpha: 0.96)
         panel.isOpaque = false
         panel.hasShadow = true
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.floatingWindow)) + 1)
@@ -55,7 +57,7 @@ public final class FloatingOverlayController: NSWindowController {
             panel.setFrameOrigin(NSPoint(x: x, y: y))
         }
 
-        let hostingView = NSHostingView(rootView: FloatingOverlayView(controller: controller))
+        let hostingView = FirstMouseHostingView(rootView: FloatingOverlayView(controller: controller))
         panel.contentView = hostingView
 
         super.init(window: panel)
@@ -95,6 +97,40 @@ public final class FloatingOverlayController: NSWindowController {
         }
     }
 
+    public enum VideoScratchDockTarget {
+        case centerStrip
+        case topBay
+    }
+
+    /// Snaps and sizes the Floating Mini-Overlay directly into the `Video Scratch` skin's Video Dock slot.
+    public func snapToVideoScratchDock(_ target: VideoScratchDockTarget) {
+        guard let panel = window, let screen = panel.screen ?? NSScreen.main else { return }
+        let full = screen.frame
+        let targetWidth: CGFloat
+        let targetHeight: CGFloat
+        let x: CGFloat
+        let y: CGFloat
+
+        switch target {
+        case .centerStrip:
+            // Matches Center Video Dock Strip (below 34px top bar + ~268px top decks row)
+            targetWidth = min(920, max(696, full.width * 0.56))
+            targetHeight = 196
+            x = full.midX - targetWidth * 0.5
+            y = full.maxY - 34 - 268 - targetHeight - 8
+        case .topBay:
+            // Matches Top-Center Video Bay (directly under 34px top bar, centered between vertical waveforms)
+            targetWidth = min(720, max(560, full.width * 0.44))
+            targetHeight = 214
+            x = full.midX - targetWidth * 0.5
+            y = full.maxY - 34 - targetHeight - 10
+        }
+
+        baseHeightBeforeDrawer = nil
+        panel.setFrame(NSRect(x: round(x), y: round(y), width: round(targetWidth), height: round(targetHeight)), display: true, animate: true)
+        showOverlay()
+    }
+
     /// Smoothly expands or restores the floating panel downward when opening in-panel drawers.
     public func adjustHeightForDrawer(_ drawer: OverlayDrawerMode) {
         guard let panel = window else { return }
@@ -131,6 +167,13 @@ private final class FloatingHUDPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// Ensures every button, slider, and split-divider inside the Floating Mini-Overlay
+/// responds immediately on the very first click over Fullscreen Mixxx without hijacking clicks as drags.
+private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+}
+
 /// Compact floating HUD content showing resizable Deck 1 | Master | Deck 2 previews +
 /// fullscreen-safe in-panel Transition, FX, and MIDI Learn drawers.
 private struct FloatingOverlayView: View {
@@ -155,187 +198,174 @@ private struct FloatingOverlayView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             // Ultra-compact fullscreen-safe control bar (zero NSMenu popups!)
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Circle()
-                    .fill(controller.midiActivePulse ? Color.green : (controller.connectedMIDINames.isEmpty ? Color.red : Color.orange))
+                    .fill(controller.midiActivePulse ? DJTheme.emerald : (controller.connectedMIDINames.isEmpty ? DJTheme.liveRed : DJTheme.deck2Orange))
                     .frame(width: 7, height: 7)
+                    .shadow(color: controller.midiActivePulse ? DJTheme.emerald.opacity(0.8) : .clear, radius: 4)
 
                 // Transition Prev / Drawer Toggle / Next
                 HStack(spacing: 2) {
-                    Button {
+                    DJStepperButton(systemImage: "chevron.left", compact: true) {
                         controller.cycleTransition(step: -1)
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .bold))
-                            .frame(width: 15, height: 18)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
 
-                    Button {
+                    DJPillButton(
+                        transitionButtonLabel,
+                        systemImage: controller.selectedTransition == .random ? "dice.fill" : "sparkles.rectangle.stack",
+                        isActive: controller.overlayDrawer == .transitions,
+                        activeColor: DJTheme.masterPurple,
+                        compact: true
+                    ) {
                         controller.toggleOverlayDrawer(.transitions)
-                    } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: controller.selectedTransition == .random ? "dice.fill" : "sparkles.rectangle.stack")
-                                .font(.system(size: 9))
-                            Text(transitionButtonLabel)
-                                .font(.system(size: 10, weight: .semibold))
-                                .lineLimit(1)
-                            Image(systemName: controller.overlayDrawer == .transitions ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
-                        }
-                        .frame(minWidth: 92, maxWidth: 124)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(controller.overlayDrawer == .transitions ? .purple : Color.white.opacity(0.16))
-                    .controlSize(.mini)
 
-                    Button {
+                    DJStepperButton(systemImage: "chevron.right", compact: true) {
                         controller.cycleTransition(step: 1)
-                    } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .frame(width: 15, height: 18)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
                 }
 
-                // Transition Param Mini Slider
-                Slider(value: Binding(
-                    get: { Double(controller.transitionParam) },
-                    set: { controller.transitionParam = Float($0) }
-                ), in: 0.0...1.0)
+                // Transition Param Mini Hardware Slider
+                DJCompactSlider(
+                    value: Binding(
+                        get: { Double(controller.transitionParam) },
+                        set: { controller.transitionParam = Float($0) }
+                    ),
+                    in: 0.0...1.0,
+                    accent: DJTheme.masterPurple,
+                    height: 12
+                )
                 .frame(width: 48)
-                .controlSize(.mini)
-                .tint(.purple)
                 .help("Transition \(controller.activeTransition.paramLabel)")
 
                 // FX Prev / Drawer Toggle / Next
                 HStack(spacing: 2) {
-                    Button {
+                    DJStepperButton(systemImage: "chevron.left", compact: true) {
                         controller.cycleFX(step: -1)
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .bold))
-                            .frame(width: 15, height: 18)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
 
-                    Button {
+                    let prefix = controller.linkDeckFX ? "FX" : (controller.selectedFXEditDeck == 2 ? "D2" : "D1")
+                    DJPillButton(
+                        "\(prefix): \(controller.activeEditFXMode.label)",
+                        isActive: controller.fxMode != .off || controller.deck2FXMode != .off || controller.overlayDrawer == .fx,
+                        activeColor: controller.isEditingDeck2FX ? DJTheme.deck2Orange : DJTheme.deck1Cyan,
+                        compact: true
+                    ) {
                         controller.toggleOverlayDrawer(.fx)
-                    } label: {
-                        HStack(spacing: 3) {
-                            let prefix = controller.linkDeckFX ? "FX" : (controller.selectedFXEditDeck == 2 ? "D2" : "D1")
-                            Text("\(prefix): \(controller.activeEditFXMode.label)")
-                                .font(.system(size: 10, weight: .semibold))
-                                .lineLimit(1)
-                            Image(systemName: controller.overlayDrawer == .fx ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
-                        }
-                        .frame(minWidth: 80, maxWidth: 112)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint((controller.fxMode != .off || controller.deck2FXMode != .off || controller.overlayDrawer == .fx) ? .cyan.opacity(0.75) : Color.white.opacity(0.16))
-                    .controlSize(.mini)
 
-                    Button {
+                    DJStepperButton(systemImage: "chevron.right", compact: true) {
                         controller.cycleFX(step: 1)
-                    } label: {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .frame(width: 15, height: 18)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
                 }
 
                 // 1-Click Channel Mixer Faders -> Video Link Toggle
-                Button {
+                DJPillButton(
+                    controller.respectChannelVolumes ? "Faders" : "XF",
+                    systemImage: controller.respectChannelVolumes ? "slider.vertical.3" : "link.badge.plus",
+                    isActive: controller.respectChannelVolumes,
+                    activeColor: DJTheme.emerald,
+                    compact: true
+                ) {
                     controller.respectChannelVolumes.toggle()
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: controller.respectChannelVolumes ? "slider.vertical.3" : "link.badge.plus")
-                            .font(.system(size: 9))
-                        Text(controller.respectChannelVolumes ? "Faders" : "XF")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.respectChannelVolumes ? .green.opacity(0.75) : Color.white.opacity(0.14))
-                .controlSize(.mini)
                 .help("Toggle Channel Volume Fader linking to Video (⌘L)")
 
-                // Graphics Overlay Drawer Button (Logo, Text/Ticker, Now Playing, Border Fill)
-                Button {
+                // Graphics Overlay Drawer Button
+                DJPillButton(
+                    "GFX",
+                    systemImage: "photo.on.rectangle.angled",
+                    isActive: controller.overlayConfig.logoEnabled || controller.overlayConfig.textEnabled || controller.activeVJLoopPadIndex != nil || controller.overlayDrawer == .graphics,
+                    activeColor: DJTheme.teal,
+                    compact: true
+                ) {
                     controller.toggleOverlayDrawer(.graphics)
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "photo.on.rectangle.angled")
-                            .font(.system(size: 9))
-                        Text("GFX")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint((controller.overlayConfig.logoEnabled || controller.overlayConfig.textEnabled || controller.overlayDrawer == .graphics) ? .teal : Color.white.opacity(0.14))
-                .controlSize(.mini)
-                .help("Logo, Text/Ticker, Auto Now Playing & Border Fill (⌘5)")
+                .help("Logo, Slideshow, Text/Ticker, Ambient VJ Loops, Camera & Presets (⌘5)")
 
-                // MIDI Learn / Passthrough Drawer Button
-                Button {
+                // MIDI Learn Drawer Button
+                DJPillButton(
+                    controller.midiLearningAction != nil ? "Learn…" : "MIDI",
+                    systemImage: "pianokeys",
+                    isActive: controller.midiLearningAction != nil || controller.overlayDrawer == .midi,
+                    activeColor: controller.midiLearningAction != nil ? DJTheme.deck2Orange : DJTheme.masterPurple,
+                    compact: true
+                ) {
                     controller.toggleOverlayDrawer(.midi)
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "pianokeys")
-                            .font(.system(size: 9))
-                        Text(controller.midiLearningAction != nil ? "Learn…" : "MIDI")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.midiLearningAction != nil ? .orange : (controller.overlayDrawer == .midi ? .indigo : Color.white.opacity(0.14)))
-                .controlSize(.mini)
                 .help("MIDI Learn & Controller Passthrough (works over Fullscreen Mixxx)")
 
                 Spacer(minLength: 2)
 
-                // Master Blackout Panic Toggle (Cmd+B)
-                Button {
-                    controller.isBlackoutActive.toggle()
-                } label: {
-                    Image(systemName: controller.isBlackoutActive ? "moon.fill" : "moon")
-                        .font(.caption2.weight(.bold))
+                // 1-Click Auto Video Crossfade
+                DJPillButton(
+                    "",
+                    systemImage: "arrow.left.arrow.right",
+                    isActive: controller.isAutoCrossfading,
+                    activeColor: DJTheme.masterPurple,
+                    compact: true
+                ) {
+                    controller.triggerAutoCrossfade()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.isBlackoutActive ? .red : Color.white.opacity(0.14))
-                .controlSize(.mini)
+                .help("1-Click Smooth Auto Video Crossfade (⇧⌘X)")
+
+                // Record 1080p Video Mix
+                DJPillButton(
+                    "",
+                    systemImage: controller.isRecordingMix ? "stop.circle.fill" : "record.circle",
+                    isActive: controller.isRecordingMix,
+                    activeColor: DJTheme.liveRed,
+                    compact: true
+                ) {
+                    controller.toggleRecordMix()
+                }
+                .help("Record 1080p 60fps Master Video Mix to ~/Movies (⇧⌘R)")
+
+                // Master Blackout Panic Toggle (Cmd+B)
+                DJPillButton(
+                    "",
+                    systemImage: controller.isBlackoutActive ? "moon.fill" : "moon",
+                    isActive: controller.isBlackoutActive,
+                    activeColor: DJTheme.liveRed,
+                    compact: true
+                ) {
+                    controller.isBlackoutActive.toggle()
+                }
                 .help("Smooth Master Blackout Fade (⌘B)")
 
-                // External Output Fullscreen Toggle
-                Button {
-                    controller.toggleOutputFullscreen()
-                } label: {
-                    Image(systemName: controller.isOutputFullscreen ? "arrow.down.right.and.arrow.up.left" : "tv")
-                        .font(.caption2.weight(.semibold))
+                // 1-Click Snap into Video Scratch Skin Dock (cycles Center Strip <-> Top Bay)
+                DJPillButton(
+                    controller.lastDockTargetIsTopBay ? "Dock: Top" : "Dock: Strip",
+                    systemImage: "rectangle.inset.filled",
+                    isActive: false,
+                    activeColor: DJTheme.masterPurple,
+                    compact: true
+                ) {
+                    controller.toggleSnapOverlayToVideoScratchDock()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.isOutputFullscreen ? .green : .blue)
-                .controlSize(.mini)
+                .help("Snap Floating Overlay directly into the Video Scratch skin's Video Dock (toggles Center Strip / Top Bay)")
+
+                // External Output Fullscreen Toggle
+                DJPillButton(
+                    "",
+                    systemImage: controller.isOutputFullscreen ? "arrow.down.right.and.arrow.up.left" : "tv",
+                    isActive: true,
+                    activeColor: controller.isOutputFullscreen ? DJTheme.emerald : DJTheme.deck1Cyan,
+                    compact: true
+                ) {
+                    controller.toggleOutputFullscreen()
+                }
                 .help("Toggle External Program Output Fullscreen (⌘F)")
 
                 // Bring back full MixxxVision Control Window
-                Button {
+                DJPillButton("", systemImage: "macwindow", isActive: false, compact: true) {
                     controller.bringMainWindowForward()
-                } label: {
-                    Image(systemName: "macwindow")
-                        .font(.caption2)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
                 .help("Show full MixxxVision Control Window")
             }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+            .djRackSurface(cornerRadius: 8)
 
             // Fullscreen-Safe In-Panel Drawers
             if controller.overlayDrawer == .fx {
@@ -355,48 +385,45 @@ private struct FloatingOverlayView: View {
         .padding(.top, 22)
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
-        .background(Color(nsColor: NSColor(calibratedWhite: 0.07, alpha: 0.95)))
+        .background(DJTheme.chassisBg.opacity(0.97))
         .preferredColorScheme(.dark)
     }
 
     private var fxDrawerView: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let fxAccent = controller.isEditingDeck2FX ? DJTheme.deck2Orange : DJTheme.deck1Cyan
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                // Per-Deck FX Scope: Link / D1 / D2
+                // Per-Deck FX Scope: LINK / D1 / D2
                 HStack(spacing: 2) {
-                    Button("Link") { controller.linkDeckFX = true }
-                        .buttonStyle(.borderedProminent)
-                        .tint(controller.linkDeckFX ? .purple : Color.white.opacity(0.12))
-                        .controlSize(.mini)
-                    Button("D1") {
+                    DJPillButton("LINK", isActive: controller.linkDeckFX, activeColor: DJTheme.masterPurple, compact: true) {
+                        controller.linkDeckFX = true
+                    }
+                    DJPillButton("D1", isActive: !controller.linkDeckFX && controller.selectedFXEditDeck == 1, activeColor: DJTheme.deck1Cyan, compact: true) {
                         controller.linkDeckFX = false
                         controller.selectedFXEditDeck = 1
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 1) ? .cyan : Color.white.opacity(0.12))
-                    .controlSize(.mini)
-                    Button("D2") {
+                    DJPillButton("D2", isActive: !controller.linkDeckFX && controller.selectedFXEditDeck == 2, activeColor: DJTheme.deck2Orange, compact: true) {
                         controller.linkDeckFX = false
                         controller.selectedFXEditDeck = 2
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint((!controller.linkDeckFX && controller.selectedFXEditDeck == 2) ? .orange : Color.white.opacity(0.12))
-                    .controlSize(.mini)
                 }
 
                 // FX Amount (Wet)
                 HStack(spacing: 4) {
                     Text("Wet \(Int(controller.activeEditFXAmount * 100))%")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(controller.isEditingDeck2FX ? .orange : .cyan)
+                        .foregroundStyle(fxAccent)
                         .frame(width: 50, alignment: .leading)
-                    Slider(value: Binding(
-                        get: { Double(controller.activeEditFXAmount) },
-                        set: { controller.activeEditFXAmount = Float($0) }
-                    ), in: 0.0...1.0)
+                    DJCompactSlider(
+                        value: Binding(
+                            get: { Double(controller.activeEditFXAmount) },
+                            set: { controller.activeEditFXAmount = Float($0) }
+                        ),
+                        in: 0.0...1.0,
+                        accent: fxAccent,
+                        height: 12
+                    )
                     .frame(width: 78)
-                    .controlSize(.mini)
-                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
 
                 // FX Param
@@ -405,36 +432,25 @@ private struct FloatingOverlayView: View {
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(minWidth: 62, alignment: .leading)
-                    Slider(value: Binding(
-                        get: { Double(controller.activeEditFXParam) },
-                        set: { controller.activeEditFXParam = Float($0) }
-                    ), in: 0.0...1.0)
+                    DJCompactSlider(
+                        value: Binding(
+                            get: { Double(controller.activeEditFXParam) },
+                            set: { controller.activeEditFXParam = Float($0) }
+                        ),
+                        in: 0.0...1.0,
+                        accent: fxAccent,
+                        height: 12
+                    )
                     .frame(width: 78)
-                    .controlSize(.mini)
-                    .tint(controller.isEditingDeck2FX ? .orange : .cyan)
                 }
 
-                // EQ -> Video Reactivity toggle
-                Button {
+                DJPillButton("EQ", isActive: controller.eqReactiveEnabled, activeColor: DJTheme.pink, compact: true) {
                     controller.eqReactiveEnabled.toggle()
-                } label: {
-                    Text(controller.eqReactiveEnabled ? "EQ: ON" : "EQ: OFF")
-                        .font(.system(size: 9, weight: .semibold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.eqReactiveEnabled ? .pink : Color.white.opacity(0.14))
-                .controlSize(.mini)
 
-                // Mixxx Filter Knob -> FX Link toggle
-                Button {
+                DJPillButton("Filter", isActive: controller.linkFilterToFX, activeColor: DJTheme.teal, compact: true) {
                     controller.linkFilterToFX.toggle()
-                } label: {
-                    Text(controller.linkFilterToFX ? "Filter: ON" : "Filter: OFF")
-                        .font(.system(size: 9, weight: .semibold))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(controller.linkFilterToFX ? .teal : Color.white.opacity(0.14))
-                .controlSize(.mini)
 
                 Spacer()
 
@@ -456,17 +472,25 @@ private struct FloatingOverlayView: View {
                     } label: {
                         Text(fx.label)
                             .font(.system(size: 10, weight: controller.activeEditFXMode == fx ? .bold : .medium))
+                            .foregroundStyle(controller.activeEditFXMode == fx ? .white : .white.opacity(0.78))
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(controller.activeEditFXMode == fx ? fxAccent.opacity(0.75) : Color.white.opacity(0.06))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .stroke(controller.activeEditFXMode == fx ? fxAccent : Color.white.opacity(0.09), lineWidth: 1)
+                            )
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(controller.activeEditFXMode == fx ? (controller.isEditingDeck2FX ? .orange : .cyan) : Color.white.opacity(0.12))
-                    .controlSize(.mini)
+                    .buttonStyle(.plain)
                 }
             }
         }
         .padding(8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+        .djRackSurface(cornerRadius: 8)
     }
 
     private var transitionsDrawerView: some View {
@@ -537,7 +561,7 @@ private struct FloatingOverlayView: View {
             .frame(height: 158)
         }
         .padding(8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+        .djRackSurface(cornerRadius: 8)
     }
 }
 
@@ -640,7 +664,7 @@ public struct MIDILearnDrawerView: View {
             }
             .frame(height: compact ? 168 : 196)
         }
-        .padding(8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+        .padding(10)
+        .djRackSurface(cornerRadius: 10)
     }
 }

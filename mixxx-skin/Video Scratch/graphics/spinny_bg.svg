@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="platterGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1d212c"/>
+      <stop offset="68%" stop-color="#0c0e14"/>
+      <stop offset="92%" stop-color="#171b26"/>
+      <stop offset="100%" stop-color="#050609"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="url(#platterGrad)" stroke="#2c3244" stroke-width="2"/>
+  <circle cx="64" cy="64" r="54" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="64" cy="64" r="38" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+  <circle cx="64" cy="64" r="24" fill="#12151f" stroke="#363d52" stroke-width="1.5"/>
+  <circle cx="64" cy="64" r="5" fill="#d0d6e4"/>
+</svg>

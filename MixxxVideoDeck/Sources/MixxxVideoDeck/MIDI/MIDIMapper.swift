@@ -73,6 +73,15 @@ public final class MIDIMapper: @unchecked Sendable {
         notifyChanged()
     }
 
+    public func replaceBindings(_ newBindings: [MIDIControlAction: MIDIBinding]) {
+        lock.withLockUnchecked { state in
+            state.bindings = newBindings
+            state.learningAction = nil
+        }
+        saveBindings()
+        notifyChanged()
+    }
+
     /// Processes an incoming CC or Note message (called from CoreMIDI thread).
     /// Returns true if consumed by MIDI Learn or matched to an action.
     @discardableResult

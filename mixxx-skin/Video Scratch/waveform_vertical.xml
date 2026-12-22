@@ -1,0 +1,117 @@
+<!DOCTYPE template>
+<!--
+  Zero-Gap Vertical Scrolling Waveform + Slim Vertical Overview Stripe (Video Scratch Center Column)
+  Variables: chanNum, WaveId, PlayPosColor, OverviewOnLeft (1 for Deck 1, 0 for Deck 2)
+-->
+<Template>
+  <SetVariable name="group">[Channel<Variable name="chanNum"/>]</SetVariable>
+
+  <WidgetGroup>
+    <ObjectName><Variable name="WaveId"/></ObjectName>
+    <Layout>horizontal</Layout>
+    <MinimumSize>102,224</MinimumSize>
+    <MaximumSize>132,268</MaximumSize>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Left Slim Vertical Overview (Deck 1 outer edge) -->
+      <WidgetGroup>
+        <ObjectName>VerticalOverviewOuter</ObjectName>
+        <Layout>vertical</Layout>
+        <Size>16f,-1me</Size>
+        <Children>
+          <Overview>
+            <ObjectName>SlimVertOverview</ObjectName>
+            <TooltipId>waveform_overview</TooltipId>
+            <Channel><Variable name="chanNum"/></Channel>
+            <Orientation>vertical</Orientation>
+            <Size>16f,1me</Size>
+            <BgColor>#06070B</BgColor>
+            <SignalColor>#8A94A8</SignalColor>
+            <SignalRGBLowColor>#FF3B30</SignalRGBLowColor>
+            <SignalRGBMidColor>#26D980</SignalRGBMidColor>
+            <SignalRGBHighColor>#00D6FF</SignalRGBHighColor>
+            <PlayPosColor><Variable name="PlayPosColor"/></PlayPosColor>
+            <PlayedOverlayColor>#90000000</PlayedOverlayColor>
+            <EndOfTrackColor>#FF2D55</EndOfTrackColor>
+            <Connection><ConfigKey><Variable name="group"/>,playposition</ConfigKey></Connection>
+          </Overview>
+        </Children>
+        <Connection>
+          <ConfigKey><Variable name="OverviewLeftKey"/></ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+
+      <!-- Main Tall Vertical Scrolling Waveform -->
+      <Visual>
+        <TooltipId>waveform_display</TooltipId>
+        <ObjectName>VerticalWaveform</ObjectName>
+        <Size>1me,1me</Size>
+        <Channel><Variable name="chanNum"/></Channel>
+        <Orientation>vertical</Orientation>
+        <BgColor>#050609</BgColor>
+        <SignalColor>#90A0B8</SignalColor>
+        <SignalRGBLowColor>#FF3B30</SignalRGBLowColor>
+        <SignalRGBMidColor>#26D980</SignalRGBMidColor>
+        <SignalRGBHighColor>#00D6FF</SignalRGBHighColor>
+        <BeatColor>#FFFFFF</BeatColor>
+        <PlayPosColor><Variable name="PlayPosColor"/></PlayPosColor>
+        <EndOfTrackColor>#FF2D55</EndOfTrackColor>
+        <SlipBorderOutlineColor>#FF9500</SlipBorderOutlineColor>
+        <SlipBorderTopOutlineSize>5</SlipBorderTopOutlineSize>
+        <SlipBorderBottomOutlineSize>5</SlipBorderBottomOutlineSize>
+        <DefaultMark>
+          <Align>right|bottom</Align>
+          <Color>#00D6FF</Color>
+          <TextColor>#000000</TextColor>
+          <Text> %1 </Text>
+        </DefaultMark>
+        <Mark>
+          <Control>cue_point</Control>
+          <Text>C</Text>
+          <Align>left|top</Align>
+          <Color>#FF3D5C</Color>
+          <TextColor>#FFFFFF</TextColor>
+        </Mark>
+        <MarkRange>
+          <StartControl>loop_start_position</StartControl>
+          <EndControl>loop_end_position</EndControl>
+          <EnabledControl>loop_enabled</EnabledControl>
+          <Color>#00D6FF</Color>
+          <DisabledColor>#FFFFFF</DisabledColor>
+        </MarkRange>
+      </Visual>
+
+      <!-- Right Slim Vertical Overview (Deck 2 outer edge) -->
+      <WidgetGroup>
+        <ObjectName>VerticalOverviewOuter</ObjectName>
+        <Layout>vertical</Layout>
+        <Size>16f,-1me</Size>
+        <Children>
+          <Overview>
+            <ObjectName>SlimVertOverview</ObjectName>
+            <TooltipId>waveform_overview</TooltipId>
+            <Channel><Variable name="chanNum"/></Channel>
+            <Orientation>vertical</Orientation>
+            <Size>16f,1me</Size>
+            <BgColor>#06070B</BgColor>
+            <SignalColor>#8A94A8</SignalColor>
+            <SignalRGBLowColor>#FF3B30</SignalRGBLowColor>
+            <SignalRGBMidColor>#26D980</SignalRGBMidColor>
+            <SignalRGBHighColor>#00D6FF</SignalRGBHighColor>
+            <PlayPosColor><Variable name="PlayPosColor"/></PlayPosColor>
+            <PlayedOverlayColor>#90000000</PlayedOverlayColor>
+            <EndOfTrackColor>#FF2D55</EndOfTrackColor>
+            <Connection><ConfigKey><Variable name="group"/>,playposition</ConfigKey></Connection>
+          </Overview>
+        </Children>
+        <Connection>
+          <ConfigKey><Variable name="OverviewRightKey"/></ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

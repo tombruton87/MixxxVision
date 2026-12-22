@@ -1,0 +1,145 @@
+<!DOCTYPE template>
+<!--
+  Audio FX Unit Side Wing (Effect Unit 1 on Left, Effect Unit 2 on Right)
+  Variables: fxNum, WingId, HeaderText
+-->
+<Template>
+  <SetVariable name="unit">[EffectRack1_EffectUnit<Variable name="fxNum"/>]</SetVariable>
+  <SetVariable name="slot1">[EffectRack1_EffectUnit<Variable name="fxNum"/>_Effect1]</SetVariable>
+
+  <WidgetGroup>
+    <ObjectName><Variable name="WingId"/></ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <!-- Header + Deck Assignment Buttons (D1 / D2 / MST) -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,22f</Size>
+        <Children>
+          <Label>
+            <ObjectName><Variable name="WingId"/>Header</ObjectName>
+            <Text><Variable name="HeaderText"/></Text>
+            <Size>1me,18f</Size>
+            <Alignment>left</Alignment>
+          </Label>
+
+          <PushButton><ObjectName>FxAssignBtn</ObjectName><Size>28f,18f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>D1</Text></State><State><Number>1</Number><Text>D1</Text></State><Connection><ConfigKey><Variable name="unit"/>,group_[Channel1]_enable</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+          <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+          <PushButton><ObjectName>FxAssignBtn</ObjectName><Size>28f,18f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>D2</Text></State><State><Number>1</Number><Text>D2</Text></State><Connection><ConfigKey><Variable name="unit"/>,group_[Channel2]_enable</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+          <WidgetGroup><Size>3f,1f</Size></WidgetGroup>
+          <PushButton><ObjectName>FxAssignBtn</ObjectName><Size>34f,18f</Size><NumberStates>2</NumberStates><State><Number>0</Number><Text>MST</Text></State><State><Number>1</Number><Text>MST</Text></State><Connection><ConfigKey><Variable name="unit"/>,group_[Master]_enable</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection></PushButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,6f</Size></WidgetGroup>
+
+      <!-- Effect Picker + Enable Toggle -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,26f</Size>
+        <Children>
+          <EffectSelector>
+            <ObjectName>ScratchEffectSelector</ObjectName>
+            <EffectUnitGroup><Variable name="unit"/></EffectUnitGroup>
+            <Effect>1</Effect>
+            <Size>1me,24f</Size>
+          </EffectSelector>
+          <WidgetGroup><Size>5f,1f</Size></WidgetGroup>
+          <PushButton>
+            <ObjectName>FilterEnableBtn</ObjectName>
+            <Size>44f,24f</Size>
+            <NumberStates>2</NumberStates>
+            <State><Number>0</Number><Text>OFF</Text></State>
+            <State><Number>1</Number><Text>ON</Text></State>
+            <Connection><ConfigKey><Variable name="slot1"/>,enabled</ConfigKey><EmitOnPressAndRelease>true</EmitOnPressAndRelease><ButtonState>LeftButton</ButtonState></Connection>
+          </PushButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,10f</Size></WidgetGroup>
+
+      <!-- Wet/Dry Mix + Super Meta + Slot 1 Meta Knobs -->
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <Size>1me,68f</Size>
+        <Children>
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <Children>
+              <Label><ObjectName>KnobCaptionCyan</ObjectName><Text>WET/DRY</Text><Size>1me,14f</Size><Alignment>center</Alignment></Label>
+              <WidgetGroup>
+                <Layout>horizontal</Layout>
+                <Size>1me,42f</Size>
+                <Children>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                  <KnobComposed>
+                    <Size>42f,38f</Size>
+                    <Knob>skins:Tango/knobs_sliders/knob_blue.svg</Knob>
+                    <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                    <MinAngle>-135</MinAngle>
+                    <MaxAngle>135</MaxAngle>
+                    <Connection><ConfigKey><Variable name="unit"/>,mix</ConfigKey></Connection>
+                  </KnobComposed>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <Children>
+              <Label><ObjectName>KnobCaption</ObjectName><Text>SUPER</Text><Size>1me,14f</Size><Alignment>center</Alignment></Label>
+              <WidgetGroup>
+                <Layout>horizontal</Layout>
+                <Size>1me,42f</Size>
+                <Children>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                  <KnobComposed>
+                    <Size>42f,38f</Size>
+                    <Knob>skins:Tango/knobs_sliders/knob_fx_yellow.svg</Knob>
+                    <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                    <MinAngle>-135</MinAngle>
+                    <MaxAngle>135</MaxAngle>
+                    <Connection><ConfigKey><Variable name="unit"/>,super1</ConfigKey></Connection>
+                  </KnobComposed>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+          </WidgetGroup>
+
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,f</SizePolicy>
+            <Children>
+              <Label><ObjectName>KnobCaption</ObjectName><Text>META</Text><Size>1me,14f</Size><Alignment>center</Alignment></Label>
+              <WidgetGroup>
+                <Layout>horizontal</Layout>
+                <Size>1me,42f</Size>
+                <Children>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                  <KnobComposed>
+                    <Size>42f,38f</Size>
+                    <Knob>skins:Tango/knobs_sliders/knob_white.svg</Knob>
+                    <BackPath>skins:Tango/knobs_sliders/knob_bg.svg</BackPath>
+                    <MinAngle>-135</MinAngle>
+                    <MaxAngle>135</MaxAngle>
+                    <Connection><ConfigKey><Variable name="slot1"/>,meta</ConfigKey></Connection>
+                  </KnobComposed>
+                  <WidgetGroup><Size>0me,1f</Size></WidgetGroup>
+                </Children>
+              </WidgetGroup>
+            </Children>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup><Size>1f,0me</Size></WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

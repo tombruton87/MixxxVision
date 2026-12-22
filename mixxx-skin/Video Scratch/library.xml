@@ -1,0 +1,67 @@
+<!DOCTYPE template>
+<!-- Clean Dark Library & Crates Browser (with dark custom cover art fallback) -->
+<Template>
+  <WidgetGroup>
+    <ObjectName>LibraryContainer</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+      <Splitter>
+        <ObjectName>LibrarySplitter</ObjectName>
+        <SizePolicy>me,me</SizePolicy>
+        <SplitSizes>1,5</SplitSizes>
+        <SplitSizesConfigKey>[Skin],librarySidebar_splitsize</SplitSizesConfigKey>
+        <Orientation>horizontal</Orientation>
+        <Collapsible>1,0</Collapsible>
+        <Children>
+
+          <!-- Left Sidebar: Search + Crates/Playlists Tree + Dark Album Art -->
+          <WidgetGroup>
+            <ObjectName>LibraryLeftPane</ObjectName>
+            <Layout>vertical</Layout>
+            <MinimumSize>190,100</MinimumSize>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <SearchBox/>
+              <Splitter>
+                <ObjectName>LibrarySplitter</ObjectName>
+                <SizePolicy>me,me</SizePolicy>
+                <SplitSizes>3,1</SplitSizes>
+                <SplitSizesConfigKey>[Skin],coverArt_splitsize</SplitSizesConfigKey>
+                <Orientation>vertical</Orientation>
+                <Collapsible>0,1</Collapsible>
+                <Children>
+                  <LibrarySidebar/>
+                  <CoverArt>
+                    <ObjectName>LibraryCoverArt</ObjectName>
+                    <Size>60min,60min</Size>
+                    <DefaultCover scalemode="STRETCH_ASPECT">skin:graphics/cover_dark.svg</DefaultCover>
+                    <Connection>
+                      <ConfigKey persist="true">[Skin],show_library_coverart</ConfigKey>
+                      <BindProperty>visible</BindProperty>
+                    </Connection>
+                  </CoverArt>
+                </Children>
+              </Splitter>
+            </Children>
+          </WidgetGroup>
+
+          <!-- Right Main Track Table -->
+          <WidgetGroup>
+            <Layout>vertical</Layout>
+            <SizePolicy>me,me</SizePolicy>
+            <Children>
+              <Library>
+                <BgColor>#0E1017</BgColor>
+                <FgColor>#00D6FF</FgColor>
+                <ShowButtonText>true</ShowButtonText>
+                <TrackTableBackgroundColorOpacity>0.18</TrackTableBackgroundColorOpacity>
+              </Library>
+            </Children>
+          </WidgetGroup>
+
+        </Children>
+      </Splitter>
+    </Children>
+  </WidgetGroup>
+</Template>

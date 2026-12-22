@@ -24,7 +24,7 @@ struct MixxxVideoDeckApp: App {
                 }
         }
         .windowStyle(.titleBar)
-        .defaultSize(width: 1100, height: 580)
+        .defaultSize(width: 1180, height: 630)
         .commands {
             CommandMenu("Video Output") {
                 Button("Show Program Output Window") {
@@ -47,13 +47,48 @@ struct MixxxVideoDeckApp: App {
                 }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
 
+                Button(controller.isRecordingMix ? "Stop Recording Video Mix" : "Record 1080p Video Mix") {
+                    controller.toggleRecordMix()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+
+                Button("Auto Video Crossfade") {
+                    controller.triggerAutoCrossfade()
+                }
+                .keyboardShortcut("x", modifiers: [.command, .shift])
+
                 Button(controller.showTelemetryHUD ? "Hide Soundcheck Telemetry HUD" : "Show Soundcheck Telemetry HUD") {
                     controller.showTelemetryHUD.toggle()
                 }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
 
+                Divider()
+
                 Button("Install Mixxx Bridge Files…") {
                     controller.installMixxxBridge()
+                }
+
+                Button("Install Video Scratch Skin…") {
+                    controller.installMixxxVideoScratchSkin()
+                }
+
+                Button("Show 4-Step Setup Checklist") {
+                    controller.refreshSetupChecklistStatus()
+                    controller.showSetupChecklist = true
+                }
+
+                Divider()
+
+                Button("Export Booth Profile (.json)…") {
+                    controller.exportBoothProfile()
+                }
+
+                Button("Import Booth Profile (.json)…") {
+                    controller.importBoothProfile()
+                }
+
+                Button("Check for Updates…") {
+                    controller.checkForUpdates()
                 }
 
                 Divider()

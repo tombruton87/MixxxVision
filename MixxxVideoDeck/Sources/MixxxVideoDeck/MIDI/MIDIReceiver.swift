@@ -405,7 +405,16 @@ public final class MIDIReceiver {
             let active = value >= 64
             syncStore.update { state in
                 state.deck1.beatActive = active
-                if active { state.deck1.lastBeatTime = now }
+                if active {
+                    if state.deck1.lastBeatTime > 0 {
+                        let dt = now - state.deck1.lastBeatTime
+                        if dt >= 0.25 && dt <= 1.25 {
+                            state.deck1.beatIntervalSec = state.deck1.beatIntervalSec * 0.65 + dt * 0.35
+                        }
+                    }
+                    state.deck1.lastBeatTime = now
+                    state.deck1.beatCount &+= 1
+                }
                 state.lastMIDIEventTime = now
                 state.midiMessageCount &+= 1
             }
@@ -413,7 +422,16 @@ public final class MIDIReceiver {
             let active = value >= 64
             syncStore.update { state in
                 state.deck2.beatActive = active
-                if active { state.deck2.lastBeatTime = now }
+                if active {
+                    if state.deck2.lastBeatTime > 0 {
+                        let dt = now - state.deck2.lastBeatTime
+                        if dt >= 0.25 && dt <= 1.25 {
+                            state.deck2.beatIntervalSec = state.deck2.beatIntervalSec * 0.65 + dt * 0.35
+                        }
+                    }
+                    state.deck2.lastBeatTime = now
+                    state.deck2.beatCount &+= 1
+                }
                 state.lastMIDIEventTime = now
                 state.midiMessageCount &+= 1
             }

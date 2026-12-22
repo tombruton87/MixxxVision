@@ -122,8 +122,8 @@ public struct GraphicsOverlayDrawerView: View {
             // Ambient VJ Loop 4-Pad Bank (Audio Fallback or Master Override Mix)
             vjLoopSection
         }
-        .padding(8)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .padding(10)
+        .djRackSurface(cornerRadius: 10)
     }
 
     // MARK: Live Camera / Crowd Cam Controls
@@ -228,11 +228,9 @@ public struct GraphicsOverlayDrawerView: View {
             HStack(spacing: 6) {
                 Text(String(format: "A/V Sync: %+.0f ms", controller.avLatencyOffsetMs))
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(abs(controller.avLatencyOffsetMs) > 1 ? .cyan : .secondary)
+                    .foregroundStyle(abs(controller.avLatencyOffsetMs) > 1 ? DJTheme.deck1Cyan : .secondary)
                     .frame(width: 96, alignment: .leading)
-                Slider(value: $controller.avLatencyOffsetMs, in: -250.0...250.0, step: 5.0)
-                    .controlSize(.mini)
-                    .tint(.cyan)
+                DJCompactSlider(value: $controller.avLatencyOffsetMs, in: -250.0...250.0, accent: DJTheme.deck1Cyan, height: 12)
                 Button("0ms") {
                     controller.avLatencyOffsetMs = 0.0
                 }
@@ -295,13 +293,12 @@ public struct GraphicsOverlayDrawerView: View {
                     Text("Rotate \(controller.logoSlideshowCount) logos / \(Int(controller.overlayConfig.logoSlideshowIntervalSec))s")
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.purple)
-                    Slider(
+                    DJCompactSlider(
                         value: $controller.overlayConfig.logoSlideshowIntervalSec,
                         in: 3.0...60.0,
-                        step: 1.0
+                        accent: DJTheme.masterPurple,
+                        height: 12
                     )
-                    .controlSize(.mini)
-                    .tint(.purple)
                     Button {
                         controller.clearLogoSlideshow()
                     } label: {
@@ -603,9 +600,7 @@ public struct GraphicsOverlayDrawerView: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 26, alignment: .trailing)
-            Slider(value: value, in: range)
-                .controlSize(.mini)
-                .tint(.cyan)
+            DJCompactSlider(value: value, in: range, accent: DJTheme.deck1Cyan, height: 12)
         }
     }
 }
